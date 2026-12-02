@@ -27,11 +27,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   BorderRadius,
+  ClayRadius,
   Colors,
   FontSize,
   FontWeight,
+  getClayShadow,
   MotionTokens,
-  Shadow,
   Spacing,
 } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -84,12 +85,12 @@ function ParkingCard({
 
   const handlePressIn = () => {
     if (reducedMotion) return;
-    scale.value = withSpring(0.985, MotionTokens.springSnappy);
+    scale.value = withSpring(0.96, MotionTokens.springSnappy);
   };
 
   const handlePressOut = () => {
     if (reducedMotion) return;
-    scale.value = withSpring(1, MotionTokens.springFluid);
+    scale.value = withSpring(1, MotionTokens.springBouncy);
   };
 
   const handleHoverIn = () => {
@@ -119,15 +120,16 @@ function ParkingCard({
   const baseBorderColor = hasAlert
     ? colors.danger + '60'
     : isDark
-    ? colors.border
-    : colors.borderLight;
+    ? 'rgba(255,255,255,0.09)'
+    : 'rgba(255,255,255,0.92)';
+  const clayShadow = getClayShadow('card', isDark);
 
   return (
     <Animated.View style={[pressStyle, style]}>
       <Pressable
         style={[
           styles.card,
-          Shadow.sm,
+          clayShadow,
           {
             backgroundColor: colors.surface,
             borderColor: isHovered ? accentColor + '55' : baseBorderColor,
@@ -298,10 +300,8 @@ function ParkingCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.xl,
+    borderRadius: ClayRadius.card,
     marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
     flexDirection: 'row',
     overflow: 'hidden',
   },

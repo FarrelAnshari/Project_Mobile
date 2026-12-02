@@ -27,12 +27,15 @@ import {
 } from 'react-native';
 import {
   BorderRadius,
+  ClayRadius,
   Colors,
   FontSize,
   FontWeight,
+  getClayShadow,
   Shadow,
   Spacing,
 } from '../constants/theme';
+import { ClayFloatingShapes } from '../components/clay';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -227,8 +230,9 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* PURPLE HEADER SECTION */}
-      <View style={[styles.purpleHeader, { backgroundColor: isDark ? colors.surface : colors.primary }]}>
+      {/* SOFT CLAY HEADER SECTION */}
+      <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
+        <ClayFloatingShapes variant="header" />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
         <SafeAreaView>
@@ -248,9 +252,21 @@ export default function ProfileScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ===== Header Profil (Overlapping) ===== */}
-        <View style={[styles.overlappingCard, { backgroundColor: colors.surface, borderColor: colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
-          <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
+        {/* ===== Header Profil (Overlapping Clay Card) ===== */}
+        <View
+          style={[
+            styles.overlappingCard,
+            getClayShadow('card', isDark),
+            { backgroundColor: colors.surface },
+          ]}
+        >
+          <View
+            style={[
+              styles.avatarCircle,
+              getClayShadow('button', isDark),
+              { backgroundColor: colors.primary },
+            ]}
+          >
             <Text style={styles.avatarText}>{avatarInitial}</Text>
           </View>
           <View style={styles.profileInfo}>
@@ -1016,16 +1032,16 @@ const styles = StyleSheet.create({
   },
   purpleHeader: {
     backgroundColor: Colors.primary,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 6,
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    elevation: 8,
   },
   decorCircle1: {
     position: 'absolute',
@@ -1075,23 +1091,18 @@ const styles = StyleSheet.create({
   // Profile card
   overlappingCard: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.xl,
+    borderRadius: ClayRadius.card,
     padding: Spacing.xl,
     marginTop: 0,
     marginBottom: Spacing.xl,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
   },
   avatarCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1163,8 +1174,9 @@ const styles = StyleSheet.create({
   // Menu list
   menuList: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     overflow: 'hidden',
+    ...getClayShadow('card', false),
   },
   menuRow: {
     flexDirection: 'row',
@@ -1202,8 +1214,9 @@ const styles = StyleSheet.create({
   // Settings
   settingsList: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     overflow: 'hidden',
+    ...getClayShadow('card', false),
   },
   settingRow: {
     flexDirection: 'row',

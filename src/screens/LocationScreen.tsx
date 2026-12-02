@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LocationMapView from '../components/LocationMapView';
+import { ClayRadius, getClayShadow } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { parkingAreas } from '../data/parkingData';
 import { useLocationService } from '../hooks/useLocationService';
@@ -802,10 +803,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -847,10 +848,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
+    borderRadius: ClayRadius.card,
+    borderWidth: 1.5,
+    padding: 18,
     gap: 12,
+    ...getClayShadow('card', false),
   },
   cardHeader: {
     flexDirection: 'row',
@@ -990,9 +992,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    borderRadius: ClayRadius.button,
     gap: 8,
+    ...getClayShadow('button', false),
   },
   primaryBtnText: {
     color: '#FFFFFF',

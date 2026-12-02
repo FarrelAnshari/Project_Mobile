@@ -27,7 +27,15 @@ import Animated, {
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { useTheme } from '../context/ThemeContext';
-import { BorderRadius, FontSize, FontWeight, Spacing } from '../constants/theme';
+import {
+  BorderRadius,
+  ClayRadius,
+  FontSize,
+  FontWeight,
+  getClayShadow,
+  MotionTokens,
+  Spacing,
+} from '../constants/theme';
 
 export type VehicleType = 'all' | 'motor' | 'mobil';
 
@@ -77,8 +85,11 @@ export default function AnimatedVehicleToggle({ value, onChange }: Props) {
   // Animasikan pill ke tab yang dipilih
   function handleSelect(index: number, tab: TabOption) {
     if (tabOffsets[index] !== undefined) {
-      pillX.value = withSpring(tabOffsets[index], { damping: 18, stiffness: 300 });
-      pillWidth.value = withSpring(tabWidths[index] ?? 80, { damping: 18, stiffness: 300 });
+      pillX.value = withSpring(tabOffsets[index], MotionTokens.springBouncy);
+      pillWidth.value = withSpring(
+        tabWidths[index] ?? 80,
+        MotionTokens.springBouncy
+      );
     }
     onChange(tab.value);
   }
@@ -86,8 +97,8 @@ export default function AnimatedVehicleToggle({ value, onChange }: Props) {
   // Inisialisasi posisi pill saat layout ready
   React.useEffect(() => {
     if (tabOffsets[currentIndex] !== undefined && tabWidths[currentIndex] !== undefined) {
-      pillX.value = withSpring(tabOffsets[currentIndex], { damping: 18, stiffness: 300 });
-      pillWidth.value = withSpring(tabWidths[currentIndex], { damping: 18, stiffness: 300 });
+      pillX.value = withSpring(tabOffsets[currentIndex], MotionTokens.springBouncy);
+      pillWidth.value = withSpring(tabWidths[currentIndex], MotionTokens.springBouncy);
     }
   }, [tabOffsets, tabWidths, currentIndex, pillWidth, pillX]);
 
@@ -96,13 +107,16 @@ export default function AnimatedVehicleToggle({ value, onChange }: Props) {
     width: pillWidth.value,
   }));
 
+  const insetShadow = getClayShadow('input', isDark);
+  const pillShadow = getClayShadow('button', isDark);
+
   return (
     <View
       style={[
         styles.container,
+        insetShadow,
         {
-          backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
-          borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)',
+          backgroundColor: colors.surfaceSoft,
         },
       ]}
     >
@@ -110,9 +124,9 @@ export default function AnimatedVehicleToggle({ value, onChange }: Props) {
       <Animated.View
         style={[
           styles.pill,
+          pillShadow,
           {
-            backgroundColor: isDark ? colors.primary : colors.primary,
-            shadowColor: colors.primary,
+            backgroundColor: colors.primary,
           },
           pillStyle,
         ]}
@@ -156,9 +170,8 @@ export default function AnimatedVehicleToggle({ value, onChange }: Props) {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.button + 2,
     padding: 4,
-    borderWidth: 1,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -167,11 +180,7 @@ const styles = StyleSheet.create({
     top: 4,
     bottom: 4,
     left: 4,
-    borderRadius: BorderRadius.md,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    borderRadius: BorderRadius.md - 2,
   },
   tab: {
     flex: 1,

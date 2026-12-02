@@ -19,6 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ClayRadius, getClayShadow } from '../constants/theme';
 import { useNotifications } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -790,10 +791,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -819,10 +820,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
+    borderRadius: ClayRadius.card,
+    borderWidth: 1.5,
+    padding: 18,
     gap: 12,
+    ...getClayShadow('card', false),
   },
   cardHeader: {
     flexDirection: 'row',
@@ -948,9 +950,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    borderRadius: ClayRadius.button,
     gap: 8,
+    ...getClayShadow('button', false),
   },
   primaryBtnText: {
     color: '#FFFFFF',
@@ -961,9 +964,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingVertical: 12,
+    borderRadius: ClayRadius.button,
+    borderWidth: 1.5,
     gap: 8,
   },
   secondaryBtnText: {
@@ -991,10 +994,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderWidth: 1.5,
+    borderRadius: ClayRadius.input,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: 13,
   },
   textArea: {
@@ -1107,9 +1110,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   historyItem: {
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1.5,
     gap: 6,
   },
   historyTopRow: {

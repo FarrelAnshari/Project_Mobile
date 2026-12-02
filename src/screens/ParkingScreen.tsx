@@ -38,13 +38,15 @@ import { SkeletonParkingCard } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
 import { useFetch } from '../hooks/useFetch';
 import {
+  BorderRadius,
+  ClayRadius,
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
-  BorderRadius,
-  Shadow,
+  getClayShadow,
+  Spacing,
 } from '../constants/theme';
+import { ClayFloatingShapes } from '../components/clay';
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { useResponsive } from '../utils/responsive';
@@ -108,8 +110,9 @@ export default function ParkingScreen() {
   return (
     <AnimatedPageTransition style={{ flex: 1 }}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {/* PURPLE HEADER SECTION */}
-        <View style={styles.purpleHeader}>
+        {/* SOFT CLAY HEADER SECTION */}
+        <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
+          <ClayFloatingShapes variant="header" />
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
           <SafeAreaView>
@@ -149,7 +152,7 @@ export default function ParkingScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Search */}
-          <View style={[styles.overlappingSearch, { backgroundColor: colors.surface }]}>
+          <View style={styles.overlappingSearch}>
             <SearchBar
               value={search}
               onChangeText={setSearch}
@@ -243,11 +246,12 @@ export default function ParkingScreen() {
                   pressScale={0.92}
                   style={[
                     styles.filterChip,
+                    isActive
+                      ? getClayShadow('button', isDark)
+                      : getClayShadow('soft', isDark),
                     {
-                      backgroundColor: isDark ? colors.surface : Colors.surface,
-                      borderColor: isDark ? colors.border : Colors.border,
+                      backgroundColor: isActive ? colors.primary : colors.surface,
                     },
-                    isActive && [styles.filterChipActive, { backgroundColor: colors.primary, borderColor: colors.primary }],
                   ]}
                   onPress={() => setFilterStatus(status)}
                   accessibilityRole="button"
@@ -269,7 +273,7 @@ export default function ParkingScreen() {
           </ScrollView>
 
           {/* Map */}
-          <View style={[styles.section, Shadow.sm]}>
+          <View style={[styles.section, getClayShadow('card', isDark), { borderRadius: ClayRadius.card }]}>
             <ParkingMap areas={filteredAreas} onMarkerPress={handleCardPress} />
           </View>
 
@@ -464,7 +468,7 @@ function ParkingDetailModal({
         </AnimatedPressable>
 
         {/* Stats grid */}
-        <View style={[styles.statsGrid, Shadow.sm, { backgroundColor: colors.surface }]}>
+        <View style={[styles.statsGrid, getClayShadow('card', isDark), { backgroundColor: colors.surface }]}>
           {[
             { label: 'Kapasitas', value: area.capacity, isNumber: true },
             { label: 'Terisi', value: area.occupied, isNumber: true },
@@ -539,16 +543,16 @@ const styles = StyleSheet.create({
   },
   purpleHeader: {
     backgroundColor: Colors.primary,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 6,
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    elevation: 8,
   },
   decorCircle1: {
     position: 'absolute',
@@ -616,13 +620,6 @@ const styles = StyleSheet.create({
   overlappingSearch: {
     marginTop: 0,
     marginBottom: Spacing.md,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.surface,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
   },
   filterRow: {
     gap: Spacing.sm,
@@ -630,18 +627,15 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.md,
   },
   filterChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
-    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: 9,
+    borderRadius: ClayRadius.pill,
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    minHeight: 36,
+    minHeight: 38,
     justifyContent: 'center',
   },
   filterChipActive: {
     backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
   },
   filterChipText: {
     fontSize: FontSize.sm,
@@ -807,7 +801,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     overflow: 'hidden',
   },
   statGridItem: {
@@ -866,8 +860,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm,
     backgroundColor: Colors.primary,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.lg,
+    paddingVertical: Spacing.md + 2,
+    borderRadius: ClayRadius.button,
     marginTop: Spacing.xs,
   },
   directionsBtnText: {

@@ -1,24 +1,22 @@
 /**
  * PARKIN — Smart Campus Parking
- * Screen: Register
+ * Screen: Register (Soft 3D Claymorphism)
  *
- * Halaman pendaftaran akun PARKIN.
- * Dilengkapi validasi form, ikon modern tanpa OS emoji,
- * card container tegas, tema dinamis, dan toast notification.
+ * Halaman pendaftaran akun PARKIN dengan layout 2 kolom responsif di Web,
+ * ClayFloatingShapes, ClayInput cekung lembut, dan ClayButton bantal 3D.
  */
 
 import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
   ScrollView,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,11 +24,20 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import {
-  Spacing,
+  ClayRadius,
   FontSize,
   FontWeight,
-  BorderRadius,
+  getClayShadow,
+  Spacing,
 } from '../constants/theme';
+import {
+  ClayButton,
+  ClayCard,
+  ClayFloatingShapes,
+  ClayIconBadge,
+  ClayInput,
+} from '../components/clay';
+import AnimatedPressable from '../components/AnimatedPressable';
 
 // Validasi form
 function isValidEmail(email: string): boolean {
@@ -46,6 +53,8 @@ export default function RegisterScreen() {
   const { register } = useAuth();
   const { colors, isDark } = useTheme();
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isTwoColumn = width >= 860;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -144,329 +153,308 @@ export default function RegisterScreen() {
     }
   }
 
+  const clayButtonShadow = getClayShadow('button', isDark);
+  const claySoftShadow = getClayShadow('soft', isDark);
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <ClayFloatingShapes variant="auth" />
+
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            isTwoColumn && styles.contentWide,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Back button */}
-          <TouchableOpacity
+          <AnimatedPressable
             style={[
               styles.backBtn,
-              {
-                backgroundColor: isDark ? colors.surface : '#FFFFFF',
-                borderColor: colors.border,
-              },
+              claySoftShadow,
+              { backgroundColor: colors.surface },
             ]}
             onPress={() => router.back()}
+            pressScale={0.94}
+            haptic
             accessibilityRole="button"
             accessibilityLabel="Kembali ke halaman login"
           >
             <Ionicons name="arrow-back" size={18} color={colors.textPrimary} />
-            <Text style={[styles.backBtnText, { color: colors.textPrimary }]}>Kembali</Text>
-          </TouchableOpacity>
+            <Text style={[styles.backBtnText, { color: colors.textPrimary }]}>
+              Kembali
+            </Text>
+          </AnimatedPressable>
 
-          {/* Header */}
-          <View style={styles.headerSection}>
+          <View style={[styles.shell, isTwoColumn && styles.shellWide]}>
+            {/* Branding / Left Column */}
             <View
               style={[
-                styles.logoContainer,
-                {
-                  backgroundColor: colors.primary,
-                  shadowColor: colors.primary,
-                },
+                styles.headerSection,
+                isTwoColumn && styles.headerSectionWide,
               ]}
             >
-              <Ionicons name="car-sport" size={32} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.appName, { color: colors.textPrimary }]}>Buat Akun PARKIN</Text>
-            <Text style={[styles.appTagline, { color: colors.textSecondary }]}>
-              Daftar dan mulai pantau ketersediaan parkir kampus
-            </Text>
-          </View>
-
-          {/* Card Form */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                shadowColor: '#000000',
-              },
-            ]}
-          >
-            {/* Success banner */}
-            {!!successMsg && (
               <View
                 style={[
-                  styles.successBanner,
-                  { backgroundColor: colors.successBg, borderColor: colors.success },
+                  styles.logoContainer,
+                  clayButtonShadow,
+                  { backgroundColor: colors.primary },
                 ]}
-                accessibilityRole="alert"
               >
-                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-                <Text style={[styles.successText, { color: colors.success }]}>{successMsg}</Text>
+                <View pointerEvents="none" style={styles.logoHighlight} />
+                <Ionicons name="car-sport" size={32} color="#FFFFFF" />
               </View>
-            )}
-
-            {/* General error */}
-            {!!generalError && (
-              <View
+              <Text
                 style={[
-                  styles.errorBanner,
-                  { backgroundColor: colors.dangerBg, borderColor: colors.danger },
+                  styles.appName,
+                  { color: colors.textPrimary },
+                  isTwoColumn && styles.appNameWide,
                 ]}
-                accessibilityRole="alert"
               >
-                <Ionicons name="alert-circle" size={18} color={colors.danger} />
-                <Text style={[styles.errorText, { color: colors.danger }]}>{generalError}</Text>
-              </View>
-            )}
-
-            {/* Nama Lengkap */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Nama Lengkap
+                Buat Akun PARKIN
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.inputWrapper,
-                  {
-                    backgroundColor: isDark ? colors.background : '#F8FAFC',
-                    borderColor: nameError ? colors.danger : colors.border,
-                  },
+                  styles.appTagline,
+                  { color: colors.textSecondary },
+                  isTwoColumn && styles.appTaglineWide,
                 ]}
               >
-                <Ionicons
-                  name="person-outline"
-                  size={18}
-                  color={nameError ? colors.danger : colors.textTertiary}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  style={[styles.input, { color: colors.textPrimary }]}
-                  placeholder="Nama lengkap kamu"
-                  placeholderTextColor={colors.textTertiary}
-                  value={name}
-                  onChangeText={(t) => {
-                    setName(t);
-                    if (nameError) setNameError('');
-                  }}
-                  returnKeyType="next"
-                  onSubmitEditing={() => emailRef.current?.focus()}
-                  accessibilityLabel="Nama Lengkap"
-                  editable={!loading}
-                />
-              </View>
-              {!!nameError && (
-                <Text style={[styles.fieldError, { color: colors.danger }]} accessibilityRole="alert">
-                  {nameError}
-                </Text>
+                Daftar dan mulai pantau ketersediaan parkir kampus
+              </Text>
+
+              {isTwoColumn && (
+                <View style={styles.highlightStack}>
+                  <View
+                    style={[
+                      styles.highlightChip,
+                      claySoftShadow,
+                      { backgroundColor: colors.surface },
+                    ]}
+                  >
+                    <ClayIconBadge icon="shield-checkmark-outline" tone="mint" size={36} iconSize={18} />
+                    <View style={styles.highlightTextCol}>
+                      <Text style={[styles.highlightTitle, { color: colors.textPrimary }]}>
+                        Akun Terproteksi
+                      </Text>
+                      <Text style={[styles.highlightSub, { color: colors.textSecondary }]}>
+                        Token autentikasi disimpan aman dengan enkripsi lokal
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.highlightChip,
+                      claySoftShadow,
+                      { backgroundColor: colors.surface },
+                    ]}
+                  >
+                    <ClayIconBadge icon="sparkles-outline" tone="lavender" size={36} iconSize={18} />
+                    <View style={styles.highlightTextCol}>
+                      <Text style={[styles.highlightTitle, { color: colors.textPrimary }]}>
+                        Preferensi Tersimpan
+                      </Text>
+                      <Text style={[styles.highlightSub, { color: colors.textSecondary }]}>
+                        Pilih kendaraan & area favorit yang otomatis sinkron
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.highlightChip,
+                      claySoftShadow,
+                      { backgroundColor: colors.surface },
+                    ]}
+                  >
+                    <ClayIconBadge icon="notifications-outline" tone="peach" size={36} iconSize={18} />
+                    <View style={styles.highlightTextCol}>
+                      <Text style={[styles.highlightTitle, { color: colors.textPrimary }]}>
+                        Notifikasi Area Kampus
+                      </Text>
+                      <Text style={[styles.highlightSub, { color: colors.textSecondary }]}>
+                        Info cepat saat slot tersedia atau area padat
+                      </Text>
+                    </View>
+                  </View>
+                </View>
               )}
             </View>
 
-            {/* Email */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Email Mahasiswa / Kampus
-              </Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  {
-                    backgroundColor: isDark ? colors.background : '#F8FAFC',
-                    borderColor: emailError ? colors.danger : colors.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="mail-outline"
-                  size={18}
-                  color={emailError ? colors.danger : colors.textTertiary}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  ref={emailRef}
-                  style={[styles.input, { color: colors.textPrimary }]}
-                  placeholder="email@student.ac.id"
-                  placeholderTextColor={colors.textTertiary}
-                  value={email}
-                  onChangeText={(t) => {
-                    setEmail(t);
-                    if (emailError) setEmailError('');
-                  }}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                  accessibilityLabel="Email Mahasiswa"
-                  editable={!loading}
-                />
-              </View>
-              {!!emailError && (
-                <Text style={[styles.fieldError, { color: colors.danger }]} accessibilityRole="alert">
-                  {emailError}
-                </Text>
-              )}
-            </View>
-
-            {/* Password */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Kata Sandi
-              </Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  {
-                    backgroundColor: isDark ? colors.background : '#F8FAFC',
-                    borderColor: passwordError ? colors.danger : colors.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={18}
-                  color={passwordError ? colors.danger : colors.textTertiary}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  ref={passwordRef}
-                  style={[styles.input, { color: colors.textPrimary }]}
-                  placeholder="Minimal 6 karakter"
-                  placeholderTextColor={colors.textTertiary}
-                  value={password}
-                  onChangeText={(t) => {
-                    setPassword(t);
-                    if (passwordError) setPasswordError('');
-                  }}
-                  secureTextEntry={!showPassword}
-                  returnKeyType="next"
-                  onSubmitEditing={() => confirmRef.current?.focus()}
-                  accessibilityLabel="Kata Sandi"
-                  editable={!loading}
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword((v) => !v)}
-                  style={styles.eyeBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                >
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={19}
-                    color={colors.textTertiary}
-                  />
-                </TouchableOpacity>
-              </View>
-              {!!passwordError && (
-                <Text style={[styles.fieldError, { color: colors.danger }]} accessibilityRole="alert">
-                  {passwordError}
-                </Text>
-              )}
-            </View>
-
-            {/* Konfirmasi Password */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                Konfirmasi Kata Sandi
-              </Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  {
-                    backgroundColor: isDark ? colors.background : '#F8FAFC',
-                    borderColor: confirmError ? colors.danger : colors.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={18}
-                  color={confirmError ? colors.danger : colors.textTertiary}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  ref={confirmRef}
-                  style={[styles.input, { color: colors.textPrimary }]}
-                  placeholder="Ulangi kata sandi"
-                  placeholderTextColor={colors.textTertiary}
-                  value={confirmPassword}
-                  onChangeText={(t) => {
-                    setConfirmPassword(t);
-                    if (confirmError) setConfirmError('');
-                  }}
-                  secureTextEntry={!showConfirm}
-                  returnKeyType="done"
-                  onSubmitEditing={handleRegister}
-                  accessibilityLabel="Konfirmasi Kata Sandi"
-                  editable={!loading}
-                />
-                <TouchableOpacity
-                  onPress={() => setShowConfirm((v) => !v)}
-                  style={styles.eyeBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={showConfirm ? 'Sembunyikan konfirmasi password' : 'Lihat konfirmasi password'}
-                >
-                  <Ionicons
-                    name={showConfirm ? 'eye-off-outline' : 'eye-outline'}
-                    size={19}
-                    color={colors.textTertiary}
-                  />
-                </TouchableOpacity>
-              </View>
-              {!!confirmError && (
-                <Text style={[styles.fieldError, { color: colors.danger }]} accessibilityRole="alert">
-                  {confirmError}
-                </Text>
-              )}
-            </View>
-
-            {/* Tombol Register */}
-            <TouchableOpacity
-              style={[
-                styles.registerBtn,
-                { backgroundColor: colors.primary },
-                loading && styles.registerBtnDisabled,
-              ]}
-              onPress={handleRegister}
-              disabled={loading}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Daftar Akun"
+            {/* Card Form */}
+            <ClayCard
+              index={0}
+              padding={Platform.OS === 'web' ? 30 : 24}
+              style={[styles.formCol, isTwoColumn && styles.formColWide]}
             >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <>
-                  <Text style={styles.registerBtnText}>Daftar Sekarang</Text>
-                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-                </>
+              {/* Success banner */}
+              {!!successMsg && (
+                <View
+                  style={[
+                    styles.successBanner,
+                    { backgroundColor: colors.successBg, borderColor: colors.success + '44' },
+                  ]}
+                  accessibilityRole="alert"
+                >
+                  <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                  <Text style={[styles.successText, { color: colors.success }]}>
+                    {successMsg}
+                  </Text>
+                </View>
               )}
-            </TouchableOpacity>
 
-            {/* Link ke Login */}
-            <TouchableOpacity
-              style={styles.loginLink}
-              onPress={() => router.replace('/login')}
-              disabled={loading}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.loginLinkText, { color: colors.textSecondary }]}>
-                Sudah punya akun?{' '}
-                <Text style={[styles.loginLinkBold, { color: colors.primary }]}>Masuk di sini</Text>
-              </Text>
-            </TouchableOpacity>
+              {/* General error */}
+              {!!generalError && (
+                <View
+                  style={[
+                    styles.errorBanner,
+                    { backgroundColor: colors.dangerBg, borderColor: colors.danger + '44' },
+                  ]}
+                  accessibilityRole="alert"
+                >
+                  <Ionicons name="alert-circle" size={18} color={colors.danger} />
+                  <Text style={[styles.errorText, { color: colors.danger }]}>
+                    {generalError}
+                  </Text>
+                </View>
+              )}
+
+              <ClayInput
+                label="Nama Lengkap"
+                icon="person-outline"
+                placeholder="Nama lengkap kamu"
+                value={name}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (nameError) setNameError('');
+                }}
+                error={nameError}
+                returnKeyType="next"
+                onSubmitEditing={() => emailRef.current?.focus()}
+                accessibilityLabel="Nama Lengkap"
+                editable={!loading}
+              />
+
+              <ClayInput
+                label="Email Mahasiswa / Kampus"
+                icon="mail-outline"
+                inputRef={emailRef}
+                placeholder="email@student.ac.id"
+                value={email}
+                onChangeText={(t) => {
+                  setEmail(t);
+                  if (emailError) setEmailError('');
+                }}
+                error={emailError}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                accessibilityLabel="Email Mahasiswa"
+                editable={!loading}
+              />
+
+              <ClayInput
+                label="Kata Sandi"
+                icon="lock-closed-outline"
+                inputRef={passwordRef}
+                placeholder="Minimal 6 karakter"
+                value={password}
+                onChangeText={(t) => {
+                  setPassword(t);
+                  if (passwordError) setPasswordError('');
+                }}
+                error={passwordError}
+                secureTextEntry={!showPassword}
+                returnKeyType="next"
+                onSubmitEditing={() => confirmRef.current?.focus()}
+                accessibilityLabel="Kata Sandi"
+                editable={!loading}
+                rightElement={
+                  <TouchableOpacity
+                    onPress={() => setShowPassword((v) => !v)}
+                    style={styles.eyeBtn}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  >
+                    <Ionicons
+                      name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                      size={19}
+                      color={colors.textTertiary}
+                    />
+                  </TouchableOpacity>
+                }
+              />
+
+              <ClayInput
+                label="Konfirmasi Kata Sandi"
+                icon="shield-checkmark-outline"
+                inputRef={confirmRef}
+                placeholder="Ulangi kata sandi"
+                value={confirmPassword}
+                onChangeText={(t) => {
+                  setConfirmPassword(t);
+                  if (confirmError) setConfirmError('');
+                }}
+                error={confirmError}
+                secureTextEntry={!showConfirm}
+                returnKeyType="done"
+                onSubmitEditing={handleRegister}
+                accessibilityLabel="Konfirmasi Kata Sandi"
+                editable={!loading}
+                rightElement={
+                  <TouchableOpacity
+                    onPress={() => setShowConfirm((v) => !v)}
+                    style={styles.eyeBtn}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showConfirm ? 'Sembunyikan konfirmasi password' : 'Lihat konfirmasi password'
+                    }
+                  >
+                    <Ionicons
+                      name={showConfirm ? 'eye-off-outline' : 'eye-outline'}
+                      size={19}
+                      color={colors.textTertiary}
+                    />
+                  </TouchableOpacity>
+                }
+              />
+
+              <ClayButton
+                label="Daftar Sekarang"
+                rightIcon="arrow-forward"
+                onPress={handleRegister}
+                loading={loading}
+                disabled={loading}
+                size="lg"
+                style={{ marginTop: Spacing.sm }}
+                accessibilityLabel="Daftar Akun"
+              />
+
+              {/* Link ke Login */}
+              <TouchableOpacity
+                style={styles.loginLink}
+                onPress={() => router.replace('/login')}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.loginLinkText, { color: colors.textSecondary }]}>
+                  Sudah punya akun?{' '}
+                  <Text style={[styles.loginLinkBold, { color: colors.primary }]}>
+                    Masuk di sini
+                  </Text>
+                </Text>
+              </TouchableOpacity>
+            </ClayCard>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -484,48 +472,75 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
-    paddingTop: Platform.OS === 'web' ? 40 : 28,
+    paddingTop: Platform.OS === 'web' ? 32 : 24,
     paddingBottom: Spacing.xxxl,
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',
     justifyContent: 'center',
   },
+  contentWide: {
+    maxWidth: 1020,
+    paddingHorizontal: Spacing.xxl,
+  },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: ClayRadius.pill,
     marginBottom: Spacing.lg,
     gap: 6,
   },
   backBtnText: {
     fontSize: FontSize.sm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.semibold,
+  },
+  shell: {
+    width: '100%',
+  },
+  shellWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 44,
   },
   headerSection: {
     alignItems: 'center',
     marginBottom: 20,
   },
+  headerSectionWide: {
+    flex: 1,
+    alignItems: 'flex-start',
+    marginBottom: 0,
+  },
   logoContainer: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
+    width: 70,
+    height: 70,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    elevation: 8,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  logoHighlight: {
+    position: 'absolute',
+    top: 4,
+    left: 14,
+    right: 14,
+    height: 4,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
   },
   appName: {
-    fontSize: 24,
+    fontSize: 25,
     fontWeight: FontWeight.extrabold,
     letterSpacing: 1,
+  },
+  appNameWide: {
+    fontSize: 32,
   },
   appTagline: {
     fontSize: FontSize.sm,
@@ -533,22 +548,48 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     textAlign: 'center',
   },
-  card: {
-    borderRadius: 24,
-    padding: Platform.OS === 'web' ? 32 : 24,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    elevation: 6,
+  appTaglineWide: {
+    textAlign: 'left',
+    fontSize: FontSize.md,
+    marginBottom: Spacing.lg,
+  },
+  highlightStack: {
+    width: '100%',
+    gap: 12,
+    marginTop: Spacing.sm,
+  },
+  highlightChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 20,
+  },
+  highlightTextCol: {
+    flex: 1,
+  },
+  highlightTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+  },
+  highlightSub: {
+    fontSize: FontSize.xs,
+    marginTop: 2,
+  },
+  formCol: {
+    width: '100%',
+  },
+  formColWide: {
+    flex: 1.08,
+    maxWidth: 480,
   },
   successBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: BorderRadius.md,
+    borderRadius: ClayRadius.input,
     padding: Spacing.md,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
     gap: Spacing.sm,
   },
   successText: {
@@ -559,10 +600,10 @@ const styles = StyleSheet.create({
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: BorderRadius.md,
+    borderRadius: ClayRadius.input,
     padding: Spacing.md,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
     gap: Spacing.sm,
   },
   errorText: {
@@ -570,62 +611,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontWeight: FontWeight.medium,
   },
-  fieldGroup: {
-    marginBottom: Spacing.md,
-  },
-  fieldLabel: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.semibold,
-    marginBottom: Spacing.xs,
-    marginLeft: 4,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.md,
-    minHeight: 50,
-  },
-  inputIcon: {
-    marginRight: Spacing.sm,
-  },
-  input: {
-    flex: 1,
-    fontSize: FontSize.md,
-    paddingVertical: 12,
-  },
   eyeBtn: {
     padding: Spacing.xs,
-  },
-  fieldError: {
-    fontSize: FontSize.xs,
-    marginTop: 4,
-    marginLeft: 4,
-    fontWeight: FontWeight.medium,
-  },
-  registerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-    borderRadius: BorderRadius.lg,
-    marginTop: Spacing.md,
-    gap: 8,
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  registerBtnDisabled: {
-    opacity: 0.65,
-  },
-  registerBtnText: {
-    fontSize: FontSize.md,
-    fontWeight: FontWeight.bold,
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
   },
   loginLink: {
     alignItems: 'center',

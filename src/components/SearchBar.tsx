@@ -1,23 +1,25 @@
 /**
  * PARKIN — Smart Campus Parking
  * Component: SearchBar
+ *
+ * Search bar bergaya Claymorphism lembut (inset + highlight focus ungu).
  */
 
-import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useState } from 'react';
 import {
-  View,
+  StyleSheet,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  Text,
+  View,
 } from 'react-native';
 import {
+  ClayRadius,
   Colors,
-  Spacing,
   FontSize,
-  BorderRadius,
+  getClayShadow,
+  Spacing,
 } from '../constants/theme';
-
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
 
@@ -36,28 +38,44 @@ export default function SearchBar({
 }: Props) {
   const colors = useThemeColors();
   const { isDark } = useTheme();
+  const [focused, setFocused] = useState(false);
+
+  const softClay = getClayShadow('soft', isDark);
 
   return (
     <View
       style={[
         styles.container,
+        softClay,
         {
           backgroundColor: colors.surface,
-          borderColor: isDark ? colors.border : Colors.border,
+          borderColor: focused
+            ? colors.primary
+            : isDark
+            ? 'rgba(255,255,255,0.08)'
+            : 'rgba(255,255,255,0.9)',
         },
       ]}
     >
-      <Text
-        style={styles.icon}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
+      <View
+        style={[
+          styles.iconWrap,
+          { backgroundColor: focused ? colors.primarySoft : colors.surfaceSoft },
+        ]}
       >
-        🔍
-      </Text>
+        <Ionicons
+          name="search-outline"
+          size={17}
+          color={focused ? colors.primary : colors.textSecondary}
+        />
+      </View>
+
       <TextInput
         style={[styles.input, { color: colors.textPrimary }]}
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         placeholder={placeholder}
         placeholderTextColor={colors.textTertiary}
         returnKeyType="search"
@@ -66,18 +84,19 @@ export default function SearchBar({
         accessibilityLabel="Cari area parkir"
         accessibilityHint="Ketik nama area parkir untuk memfilter"
       />
+
       {value.length > 0 && (
         <TouchableOpacity
           onPress={onClear}
           style={[
             styles.clearBtn,
-            { backgroundColor: isDark ? colors.borderLight : Colors.borderLight },
+            { backgroundColor: colors.surfaceSoft },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Hapus pencarian"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={[styles.clearText, { color: colors.textSecondary }]}>✕</Text>
+          <Ionicons name="close" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
       )}
     </View>
@@ -89,15 +108,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: Spacing.md,
-    height: 48,
+    borderRadius: ClayRadius.pill,
+    paddingHorizontal: Spacing.sm + 2,
+    height: 52,
     gap: Spacing.sm,
   },
-  icon: {
-    fontSize: 16,
+  iconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     flex: 1,
@@ -106,16 +127,10 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   clearBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.borderLight,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  clearText: {
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
-    fontWeight: '600',
   },
 });

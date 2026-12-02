@@ -17,7 +17,13 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FontWeight, BorderRadius } from '../../constants/theme';
+import {
+  BorderRadius,
+  ClayRadius,
+  FontWeight,
+  getClayShadow,
+  MotionTokens,
+} from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUserPreferences } from '../../context/UserPreferencesContext';
@@ -107,9 +113,14 @@ function AnimatedTabItem({
   const glowPulse      = useSharedValue(1);
 
   useEffect(() => {
-    iconScale.value      = withSpring(focused ? 1.12 : 1,  { damping: 14, stiffness: 320 });
-    labelOpacity.value   = withTiming(focused ? 1 : 0.55,  { duration: 200 });
-    indicatorScale.value = withSpring(focused ? 1 : 0,     { damping: 16, stiffness: 280 });
+    iconScale.value      = focused
+      ? withSequence(
+          withSpring(1.22, MotionTokens.springBouncy),
+          withSpring(1.1, MotionTokens.springFluid)
+        )
+      : withSpring(1, MotionTokens.springFluid);
+    labelOpacity.value   = withTiming(focused ? 1 : 0.65,  { duration: 200 });
+    indicatorScale.value = withSpring(focused ? 1 : 0,     MotionTokens.springBouncy);
     glowOpacity.value    = withTiming(focused ? 1 : 0,     { duration: 250 });
     if (focused && tab.isCenter) {
       glowPulse.value = withRepeat(
@@ -239,6 +250,8 @@ function CustomTabBar({
 }) {
   const router   = useRouter();
   const pathname = usePathname();
+  const { isDark } = useTheme();
+  const clayDockShadow = getClayShadow('card', isDark);
 
   const currentTab = (() => {
     const seg = pathname.split('/').filter(Boolean).pop() || 'index';
@@ -254,7 +267,8 @@ function CustomTabBar({
     <View
       style={[
         styles.tabBar,
-        { backgroundColor: barBg, borderTopColor: border },
+        clayDockShadow,
+        { backgroundColor: barBg, borderColor: border },
       ]}
     >
       {TABS.map((tab) => (
@@ -289,6 +303,9 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
   const displayName = preferredName || user?.name || 'Pengguna PARKIN';
   const role = user?.email?.includes('dosen') ? 'Dosen' : 'Mahasiswa';
 
+  const brandClayShadow = getClayShadow('button', isDark);
+  const softClayShadow = getClayShadow('soft', isDark);
+
   return (
     <View
       style={[
@@ -301,7 +318,7 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
     >
       {/* Brand Header */}
       <View style={styles.sidebarHeader}>
-        <View style={[styles.sidebarBrandIcon, { backgroundColor: colors.primary }]}>
+        <View style={[styles.sidebarBrandIcon, brandClayShadow, { backgroundColor: colors.primary }]}>
           <Ionicons name="car-sport" size={24} color="#FFFFFF" />
         </View>
         <View style={styles.sidebarBrandInfo}>
@@ -335,17 +352,15 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
                 styles.sidebarNavItem,
                 isActive && [
                   styles.sidebarNavItemActive,
+                  softClayShadow,
                   {
-                    backgroundColor: isDark
-                      ? 'rgba(99, 102, 241, 0.16)'
-                      : 'rgba(99, 102, 241, 0.08)',
-                    borderLeftColor: colors.primary,
+                    backgroundColor: colors.primarySoft,
                   },
                 ],
                 isHovered && {
                   backgroundColor: isDark
-                    ? 'rgba(129, 140, 248, 0.1)'
-                    : 'rgba(99, 102, 241, 0.05)',
+                    ? 'rgba(123, 110, 246, 0.1)'
+                    : colors.surfaceSoft,
                   transform: [{ translateX: 3 }],
                 },
               ]}
@@ -391,9 +406,10 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
       {/* Quick Scan Action */}
       <View style={styles.sidebarActionSection}>
         <AnimatedPressable
-          style={[styles.sidebarScanBtn, { backgroundColor: colors.primary }]}
+          style={[styles.sidebarScanBtn, brandClayShadow, { backgroundColor: colors.primary }]}
           onPress={() => router.push('/scanner' as any)}
-          pressScale={0.96}
+          pressScale={0.95}
+          haptic
           accessibilityLabel="Pindai Tiket Parkir"
         >
           <ShimmerSweep delayMs={2500} durationMs={950} />
@@ -409,19 +425,19 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
           <AnimatedPressable
             style={[
               styles.themeToggleBtn,
+              softClayShadow,
               {
-                backgroundColor: isDark ? colors.background : '#F1F5F9',
-                borderColor: colors.border,
+                backgroundColor: colors.surfaceSoft,
               },
             ]}
             onPress={toggleTheme}
-            pressScale={0.96}
+            pressScale={0.95}
             accessibilityLabel={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
           >
             <Ionicons
               name={isDark ? 'moon' : 'sunny'}
               size={15}
-              color={isDark ? '#818CF8' : '#F59E0B'}
+              color={isDark ? '#A78BFA' : '#FB923C'}
             />
             <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
               {isDark ? 'Gelap' : 'Terang'}
@@ -431,9 +447,9 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
           <AnimatedPressable
             style={[
               styles.settingsShortcutBtn,
+              softClayShadow,
               {
-                backgroundColor: isDark ? colors.background : '#F1F5F9',
-                borderColor: colors.border,
+                backgroundColor: colors.surfaceSoft,
               },
             ]}
             onPress={() => router.push('/settings' as any)}
@@ -498,10 +514,9 @@ export default function TabLayout() {
   })();
 
   const activeColor   = colors.primary;
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.42)' : '#94A3B8';
-  // Semi-transparent bar background with blur-like effect
-  const barBg   = isDark ? 'rgba(26, 28, 46, 0.97)' : 'rgba(255, 255, 255, 0.96)';
-  const border  = colors.border;
+  const inactiveColor = isDark ? 'rgba(255,255,255,0.48)' : '#8C95B2';
+  const barBg   = colors.surface;
+  const border  = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.92)';
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -550,9 +565,8 @@ export default function TabLayout() {
 // ─────────────────────────────────────────────────────────────
 // Styles
 // ─────────────────────────────────────────────────────────────
-const BAR_H   = Platform.OS === 'ios' ? 84 : 64;
-// On iOS the bottom bar already includes home indicator space
-const BAR_BOT = Platform.OS === 'ios' ? 0 : 8;
+const BAR_H   = Platform.OS === 'ios' ? 76 : 66;
+const BAR_BOT = Platform.OS === 'ios' ? 16 : 12;
 
 const styles = StyleSheet.create({
   // Root layout — row on desktop, column on mobile
@@ -643,14 +657,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
+    borderRadius: ClayRadius.button,
     gap: 12,
-    marginBottom: 2,
+    marginBottom: 6,
   },
   sidebarNavItemActive: {
-    borderRadius: 12,
+    borderRadius: ClayRadius.button,
   },
   sidebarNavLabel: {
     fontSize: 14,
@@ -673,17 +685,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: ClayRadius.button,
     gap: 8,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 4,
   },
   sidebarScanBtnText: {
     color: '#FFFFFF',
@@ -705,9 +712,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
     gap: 6,
   },
   settingsShortcutBtn: {
@@ -715,9 +721,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
     gap: 6,
   },
   themeToggleText: {
@@ -754,27 +759,19 @@ const styles = StyleSheet.create({
     padding: 6,
   },
 
-  // ─── Mobile Bottom Tab Bar ────────────────────────────────────
+  // ─── Mobile Floating Clay Bottom Dock ─────────────────────────
   tabBar: {
     position:             'absolute',
     bottom:               BAR_BOT,
-    left:                 0,
-    right:                0,
+    left:                 14,
+    right:                14,
     height:               BAR_H,
     flexDirection:        'row',
     alignItems:           'center',
     justifyContent:       'space-around',
-    paddingHorizontal:    0,
-    paddingTop:           0,
-    paddingBottom:        Platform.OS === 'ios' ? 20 : 0,
-    borderTopLeftRadius:  22,
-    borderTopRightRadius: 22,
-    borderTopWidth:       1,
-    elevation:            28,
-    shadowColor:          '#000',
-    shadowOffset:         { width: 0, height: -4 },
-    shadowOpacity:        0.22,
-    shadowRadius:         20,
+    paddingHorizontal:    8,
+    paddingVertical:      6,
+    borderRadius:         28,
   },
   tabSlot: {
     flex:            1,

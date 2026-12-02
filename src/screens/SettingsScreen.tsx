@@ -30,10 +30,16 @@ import GlowCard from '../components/GlowCard';
 import PulseIndicator from '../components/PulseIndicator';
 import StaggerList from '../components/StaggerList';
 import {
+  ClayFloatingShapes,
+  ClayIconBadge,
+} from '../components/clay';
+import {
   BorderRadius,
+  ClayRadius,
   Colors,
   FontSize,
   FontWeight,
+  getClayShadow,
   Spacing,
 } from '../constants/theme';
 import { useAppLifecycle } from '../context/AppLifecycleContext';
@@ -183,11 +189,11 @@ export default function SettingsScreen() {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar barStyle="light-content" />
 
-        {/* Sculpted PARKIN Indigo Hero Header */}
+        {/* Sculpted Soft Clay Hero Header */}
         <View
           style={[
             styles.heroHeader,
-            isDark && { backgroundColor: '#1E1B4B' },
+            { backgroundColor: isDark ? '#24224A' : colors.primary },
           ]}
         >
           <View
@@ -196,6 +202,7 @@ export default function SettingsScreen() {
               isDark && { backgroundColor: '#312E81', opacity: 0.45 },
             ]}
           />
+          <ClayFloatingShapes variant="header" />
           <View style={styles.decorOrb1} />
           <View style={styles.decorOrb2} />
 
@@ -245,11 +252,7 @@ export default function SettingsScreen() {
               >
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.cardTitleGroup}>
-                    <Ionicons
-                      name="person-circle-outline"
-                      size={20}
-                      color={colors.primary}
-                    />
+                    <ClayIconBadge icon="person-circle-outline" tone="lavender" size={34} iconSize={18} />
                     <Text
                       style={[styles.cardTitle, { color: colors.textPrimary }]}
                     >
@@ -283,6 +286,7 @@ export default function SettingsScreen() {
                   <View
                     style={[
                       styles.avatarCircle,
+                      getClayShadow('button', isDark),
                       { backgroundColor: colors.primary },
                     ]}
                   >
@@ -370,11 +374,7 @@ export default function SettingsScreen() {
               >
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.cardTitleGroup}>
-                    <Ionicons
-                      name="options-outline"
-                      size={20}
-                      color={colors.primary}
-                    />
+                    <ClayIconBadge icon="options-outline" tone="mint" size={34} iconSize={18} />
                     <Text
                       style={[styles.cardTitle, { color: colors.textPrimary }]}
                     >
@@ -606,11 +606,7 @@ export default function SettingsScreen() {
               >
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.cardTitleGroup}>
-                    <Ionicons
-                      name="pulse-outline"
-                      size={20}
-                      color={colors.primary}
-                    />
+                    <ClayIconBadge icon="pulse-outline" tone="peach" size={34} iconSize={18} />
                     <Text
                       style={[styles.cardTitle, { color: colors.textPrimary }]}
                     >
@@ -878,17 +874,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroHeader: {
-    backgroundColor: '#4338CA',
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    backgroundColor: '#6C5CE7',
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingTop: Platform.OS === 'android' ? Spacing.md : Spacing.xs,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: '#312E81',
-    shadowOffset: { width: 0, height: 8 },
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.24,
-    shadowRadius: 18,
+    shadowRadius: 20,
     elevation: 8,
   },
   heroOverlay: {
@@ -1009,9 +1005,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   avatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.full,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1043,18 +1039,19 @@ const styles = StyleSheet.create({
   },
   nameInput: {
     flex: 1,
-    height: 44,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
+    height: 48,
+    borderRadius: ClayRadius.input,
+    borderWidth: 1.5,
     paddingHorizontal: Spacing.md,
     fontSize: FontSize.sm,
   },
   saveBtn: {
-    height: 44,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.md,
+    height: 48,
+    paddingHorizontal: Spacing.md + 2,
+    borderRadius: ClayRadius.button,
     alignItems: 'center',
     justifyContent: 'center',
+    ...getClayShadow('button', false),
   },
   saveBtnText: {
     color: '#FFFFFF',

@@ -2,9 +2,8 @@
  * PARKIN — Smart Campus Parking
  * Component: AnimatedOccupancyBar
  *
- * Progress bar kepadatan yang dianimasikan menggunakan Reanimated.
- * Mengukur lebar lintasan secara akurat lewat onLayout sehingga animasi
- * melebar mulus dari kiri ke kanan di seluruh ukuran layar (mobile & web).
+ * Kapsul progress bar 3D Claymorphism dengan animasi kenyal (spring)
+ * dan kilau highlight di sisi atas bar.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -17,13 +16,19 @@ import {
   ViewStyle,
 } from 'react-native';
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
-import { FontSize, FontWeight } from '../constants/theme';
+import {
+  ClayRadius,
+  FontSize,
+  FontWeight,
+  getClayShadow,
+  MotionTokens,
+} from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { getOccupancyBarColor } from '../utils/parkingStatus';
 
@@ -38,11 +43,11 @@ interface Props {
 function AnimatedOccupancyBar({
   percent,
   showLabel = true,
-  height = 8,
+  height = 10,
   style,
-  duration = 800,
 }: Props) {
   const colors = useThemeColors();
+  const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
   const clampedPercent = Math.max(0, Math.min(100, percent));
   const barColor = getOccupancyBarColor(clampedPercent);
@@ -59,11 +64,8 @@ function AnimatedOccupancyBar({
       return;
     }
 
-    fillWidth.value = withTiming(targetWidth, {
-      duration,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [clampedPercent, trackWidth, duration, reducedMotion, fillWidth]);
+    fillWidth.value = withSpring(targetWidth, MotionTokens.springFluid);
+  }, [clampedPercent, trackWidth, reducedMotion, fillWidth]);
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
     const nextWidth = e.nativeEvent.layout.width;
@@ -76,6 +78,8 @@ function AnimatedOccupancyBar({
     width: fillWidth.value,
   }));
 
+  const insetShadow = getClayShadow('input', isDark);
+
   return (
     <View
       accessibilityRole="progressbar"
@@ -87,10 +91,11 @@ function AnimatedOccupancyBar({
         onLayout={handleTrackLayout}
         style={[
           styles.track,
+          insetShadow,
           {
             height,
-            backgroundColor: colors.borderLight,
-            borderRadius: height / 2,
+            backgroundColor: colors.surfaceSoft,
+            borderRadius: ClayRadius.pill,
           },
         ]}
       >
@@ -99,8 +104,8 @@ function AnimatedOccupancyBar({
             styles.fill,
             {
               backgroundColor: barColor,
-              height,
-              borderRadius: height / 2,
+              height: Math.max(4, height - 2),
+              borderRadius: ClayRadius.pill,
               shadowColor: barColor,
             },
             fillAnimStyle,
@@ -112,7 +117,7 @@ function AnimatedOccupancyBar({
               styles.glossHighlight,
               {
                 height: Math.max(1.5, height * 0.28),
-                borderRadius: height / 2,
+                borderRadius: ClayRadius.pill,
               },
             ]}
           />
@@ -135,21 +140,23 @@ const styles = StyleSheet.create({
   },
   track: {
     flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 1,
     overflow: 'hidden',
   },
   fill: {
     position: 'relative',
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.35,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.28,
     shadowRadius: 6,
   },
   glossHighlight: {
     position: 'absolute',
     top: 1,
-    left: 2,
-    right: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.32)',
+    left: 4,
+    right: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.36)',
   },
   label: {
     fontSize: FontSize.sm,

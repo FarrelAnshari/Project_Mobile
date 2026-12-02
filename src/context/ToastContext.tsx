@@ -27,6 +27,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -37,6 +38,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { getClayShadow } from '../constants/theme';
 import { useTheme } from './ThemeContext';
 
 // ============================================================
@@ -83,27 +85,27 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 const TOAST_CONFIGS: Record<ToastType, { icon: string; color: string; bg: string; darkBg: string }> = {
   success: {
     icon: 'checkmark-circle',
-    color: '#22C55E',
-    bg: '#F0FDF4',
-    darkBg: 'rgba(34, 197, 94, 0.15)',
+    color: '#10B981',
+    bg: '#FFFFFF',
+    darkBg: '#1D1F38',
   },
   error: {
     icon: 'alert-circle',
-    color: '#EF4444',
-    bg: '#FEF2F2',
-    darkBg: 'rgba(239, 68, 68, 0.18)',
+    color: '#F43F5E',
+    bg: '#FFFFFF',
+    darkBg: '#1D1F38',
   },
   warning: {
     icon: 'warning',
-    color: '#F59E0B',
-    bg: '#FFFBEB',
-    darkBg: 'rgba(245, 158, 11, 0.15)',
+    color: '#FB923C',
+    bg: '#FFFFFF',
+    darkBg: '#1D1F38',
   },
   info: {
     icon: 'information-circle',
-    color: '#6366F1',
-    bg: '#EEF2FF',
-    darkBg: 'rgba(99, 102, 241, 0.15)',
+    color: '#6C5CE7',
+    bg: '#FFFFFF',
+    darkBg: '#1D1F38',
   },
 };
 
@@ -134,10 +136,10 @@ function ToastItem({
   }, [opacity, translateY, toast.id, onDismiss]);
 
   useEffect(() => {
-    // Entry animation
-    translateY.value = withSpring(0, { damping: 18, stiffness: 280 });
-    opacity.value = withTiming(1, { duration: 200 });
-    scale.value = withSpring(1, { damping: 18, stiffness: 280 });
+    // Bouncy clay entry animation
+    translateY.value = withSpring(0, { damping: 12, stiffness: 220 });
+    opacity.value = withTiming(1, { duration: 220 });
+    scale.value = withSpring(1, { damping: 11, stiffness: 240 });
 
     // Auto-dismiss
     const duration = toast.duration ?? 4000;
@@ -154,14 +156,16 @@ function ToastItem({
   }));
 
   const backgroundColor = isDark ? config.darkBg : config.bg;
-  const borderColor = config.color + (isDark ? '40' : '25');
-  const textColor = isDark ? '#F1F1F8' : '#1E293B';
-  const subTextColor = isDark ? '#A0A0B8' : '#64748B';
+  const borderColor = config.color + (isDark ? '42' : '28');
+  const textColor = isDark ? '#F8FAFC' : '#1A2042';
+  const subTextColor = isDark ? '#A8B1CE' : '#5A6482';
+  const clayShadow = getClayShadow('card', isDark);
 
   return (
     <Animated.View
       style={[
         styles.toastItem,
+        clayShadow,
         animStyle,
         {
           backgroundColor,
@@ -173,8 +177,8 @@ function ToastItem({
       {/* Colored left accent bar */}
       <View style={[styles.accentBar, { backgroundColor: config.color }]} />
 
-      {/* Icon */}
-      <View style={[styles.iconWrap, { backgroundColor: config.color + '20' }]}>
+      {/* Pastel Clay Icon */}
+      <View style={[styles.iconWrap, { backgroundColor: config.color + (isDark ? '24' : '18') }]}>
         <Ionicons
           name={config.icon as any}
           size={20}
@@ -235,6 +239,8 @@ let _showToast: ((config: Omit<ToastConfig, 'id'>) => void) | null = null;
 
 function ToastContainer() {
   const [toasts, setToasts] = useState<ToastConfig[]>([]);
+  const { width } = useWindowDimensions();
+  const isWide = width >= 768;
 
   const show = useCallback((config: Omit<ToastConfig, 'id'>) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -257,7 +263,10 @@ function ToastContainer() {
   }, [show]);
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
+    <View
+      style={[styles.container, isWide && styles.containerWide]}
+      pointerEvents="box-none"
+    >
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
       ))}
@@ -327,35 +336,36 @@ const styles = StyleSheet.create({
   container: {
     position: 'absolute',
     top: Platform.OS === 'ios' ? 52 : 36,
-    left: 12,
-    right: 12,
+    left: 14,
+    right: 14,
     zIndex: 9999,
-    gap: 8,
+    gap: 10,
+  },
+  containerWide: {
+    top: 20,
+    left: undefined,
+    right: 20,
+    width: 380,
   },
   toastItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 20,
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 8,
-    minHeight: 52,
+    minHeight: 56,
   },
   accentBar: {
-    width: 4,
+    width: 5,
     alignSelf: 'stretch',
   },
   iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 10,
-    marginTop: 8,
+    marginTop: 9,
     marginRight: 2,
     flexShrink: 0,
   },

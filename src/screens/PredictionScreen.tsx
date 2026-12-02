@@ -23,17 +23,18 @@ import { getRecommendations } from '../utils/recommendation';
 import OccupancyChart, { ChartDataPoint } from '../components/OccupancyChart';
 import StatusBadge from '../components/StatusBadge';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
-import AnimatedPressable from '../components/AnimatedPressable';
 import AnimatedSegmentedControl from '../components/AnimatedSegmentedControl';
 import GlowCard from '../components/GlowCard';
 import AnimatedOccupancyBar from '../components/AnimatedOccupancyBar';
+import { ClayFloatingShapes, ClayIconBadge } from '../components/clay';
 import {
+  BorderRadius,
+  ClayRadius,
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
-  BorderRadius,
-  Shadow,
+  getClayShadow,
+  Spacing,
 } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
@@ -56,8 +57,9 @@ export default function PredictionScreen() {
   return (
     <AnimatedPageTransition style={{ flex: 1 }}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        {/* PURPLE HEADER SECTION */}
-        <View style={[styles.purpleHeader, { backgroundColor: isDark ? colors.surface : colors.primary }]}>
+        {/* SOFT CLAY HEADER SECTION */}
+        <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
+          <ClayFloatingShapes variant="header" />
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
           <SafeAreaView>
@@ -78,10 +80,14 @@ export default function PredictionScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* ML Disclaimer banner (Overlapping) */}
-          <View style={[styles.overlappingBanner, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
-            <View style={[styles.disclaimerIconBox, { backgroundColor: colors.primary + (isDark ? '25' : '15') }]}>
-               <Ionicons name="hardware-chip-outline" size={20} color={colors.primary} />
-            </View>
+          <View
+            style={[
+              styles.overlappingBanner,
+              getClayShadow('card', isDark),
+              { backgroundColor: colors.surface },
+            ]}
+          >
+            <ClayIconBadge icon="hardware-chip-outline" tone="lavender" size={42} iconSize={20} />
             <View style={styles.disclaimerTextBlock}>
               <Text style={[styles.disclaimerTitle, { color: colors.textPrimary }]}>Prediksi Simulasi</Text>
               <Text style={[styles.disclaimerBody, { color: colors.textSecondary }]}>
@@ -102,7 +108,13 @@ export default function PredictionScreen() {
           />
 
           {/* Full prediction chart — OccupancyChart (animated bars) */}
-          <View style={[Shadow.sm, styles.chartContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
+          <View
+            style={[
+              styles.chartContainer,
+              getClayShadow('card', isDark),
+              { backgroundColor: colors.surface },
+            ]}
+          >
             <OccupancyChart
               data={predictionData.map((p, idx) => ({
                 label: p.time,
@@ -120,7 +132,7 @@ export default function PredictionScreen() {
             <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
               Rincian Per Jam
             </Text>
-            <View style={[styles.hourlyTable, Shadow.sm, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
+            <View style={[styles.hourlyTable, getClayShadow('card', isDark), { backgroundColor: colors.surface }]}>
               {predictionData.map((point, index) => {
                 const status = getStatusFromOccupancy(point.occupancy);
                 const color = getStatusColor(status);
@@ -151,39 +163,33 @@ export default function PredictionScreen() {
           {/* Suggestion */}
           {recommendation && (
             <GlowCard
-              glowColor="rgba(99, 102, 241, 0.22)"
-              glowRadius={16}
+              glowColor={colors.primary}
               style={{ marginHorizontal: 0, marginTop: Spacing.sm }}
+              onPress={() => router.push('/(tabs)/parking' as any)}
+              haptic
+              innerStyle={styles.suggestionCard}
             >
-              <AnimatedPressable
-                pressScale={0.98}
-                style={[styles.suggestionCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}
-                onPress={() => router.push('/(tabs)/parking' as any)}
-                accessibilityRole="button"
-                accessibilityLabel={`Saran: pilih area ${recommendation.area.name}`}
-              >
-                <View style={styles.suggestionHeader}>
-                  <Ionicons name="bulb-outline" size={18} color={colors.primary} />
-                  <Text style={[styles.suggestionTitle, { color: colors.textPrimary }]}>Saran Kepadatan</Text>
-                </View>
-                <Text style={[styles.suggestionBody, { color: colors.textSecondary }]}>
-                  Disarankan datang sebelum{' '}
-                  <Text style={[styles.suggestionHighlight, { color: colors.primary }]}>
-                    {predictionData.find((p) => p.occupancy > 60)?.time ?? '10:00'}
-                  </Text>{' '}
-                  atau memilih area{' '}
-                  <Text style={[styles.suggestionHighlight, { color: colors.primary }]}>
-                    {recommendation.area.name}
-                  </Text>
-                  .
+              <View style={styles.suggestionHeader}>
+                <ClayIconBadge icon="bulb-outline" tone="peach" size={34} iconSize={18} />
+                <Text style={[styles.suggestionTitle, { color: colors.textPrimary }]}>Saran Kepadatan</Text>
+              </View>
+              <Text style={[styles.suggestionBody, { color: colors.textSecondary }]}>
+                Disarankan datang sebelum{' '}
+                <Text style={[styles.suggestionHighlight, { color: colors.primary }]}>
+                  {predictionData.find((p) => p.occupancy > 60)?.time ?? '10:00'}
+                </Text>{' '}
+                atau memilih area{' '}
+                <Text style={[styles.suggestionHighlight, { color: colors.primary }]}>
+                  {recommendation.area.name}
                 </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: Spacing.sm, gap: 4 }}>
-                  <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: colors.primary }}>
-                    Lihat Area Parkir Ini
-                  </Text>
-                  <Ionicons name="arrow-forward" size={14} color={colors.primary} />
-                </View>
-              </AnimatedPressable>
+                .
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: Spacing.sm, gap: 4 }}>
+                <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: colors.primary }}>
+                  Lihat Area Parkir Ini
+                </Text>
+                <Ionicons name="arrow-forward" size={14} color={colors.primary} />
+              </View>
             </GlowCard>
           )}
 
@@ -201,16 +207,16 @@ const styles = StyleSheet.create({
   },
   purpleHeader: {
     backgroundColor: Colors.primary,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 6,
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    elevation: 8,
   },
   decorCircle1: {
     position: 'absolute',
@@ -306,7 +312,7 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: Colors.surface,
-    ...Shadow.sm,
+    ...getClayShadow('soft', false),
   },
   tabText: {
     fontSize: FontSize.sm,
@@ -318,7 +324,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
   },
   chartContainer: {
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     marginBottom: Spacing.lg,
     overflow: 'hidden',
     backgroundColor: Colors.surface,
@@ -374,12 +380,8 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   suggestionCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: Spacing.lg,
   },
   suggestionHeader: {
     flexDirection: 'row',

@@ -28,8 +28,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   BorderRadius,
+  ClayRadius,
   FontSize,
   FontWeight,
+  getClayShadow,
   MotionTokens,
 } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -87,7 +89,7 @@ export default function AnimatedSegmentedControl<T extends string>({
       return;
     }
 
-    translateX.value = withSpring(targetX, MotionTokens.springSnappy);
+    translateX.value = withSpring(targetX, MotionTokens.springBouncy);
   }, [selectedIndex, segmentWidth, reducedMotion, translateX]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
@@ -109,8 +111,9 @@ export default function AnimatedSegmentedControl<T extends string>({
     transform: [{ translateX: translateX.value }],
   }));
 
-  const trackBg = isDark ? colors.background : '#EEF2FF';
-  const trackBorder = isDark ? colors.border : '#E0E7FF';
+  const trackBg = colors.surfaceSoft;
+  const insetShadow = getClayShadow('input', isDark);
+  const pillShadow = getClayShadow('button', isDark);
 
   return (
     <View
@@ -118,8 +121,9 @@ export default function AnimatedSegmentedControl<T extends string>({
       accessibilityRole="tablist"
       style={[
         styles.track,
+        insetShadow,
         compact && styles.trackCompact,
-        { backgroundColor: trackBg, borderColor: trackBorder },
+        { backgroundColor: trackBg },
         style,
       ]}
     >
@@ -128,11 +132,11 @@ export default function AnimatedSegmentedControl<T extends string>({
           pointerEvents="none"
           style={[
             styles.activePill,
+            pillShadow,
             compact && styles.activePillCompact,
             {
               width: segmentWidth,
               backgroundColor: colors.primary,
-              shadowColor: colors.primary,
             },
             pillAnimStyle,
           ]}
@@ -203,8 +207,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     position: 'relative',
     padding: TRACK_PADDING,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
+    borderRadius: ClayRadius.button + 2,
     overflow: 'hidden',
   },
   trackCompact: {
@@ -215,11 +218,7 @@ const styles = StyleSheet.create({
     left: TRACK_PADDING,
     top: TRACK_PADDING,
     bottom: TRACK_PADDING,
-    borderRadius: BorderRadius.md,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
-    elevation: 4,
+    borderRadius: ClayRadius.button - 2,
   },
   activePillCompact: {
     borderRadius: BorderRadius.sm,

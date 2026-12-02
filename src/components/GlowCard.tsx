@@ -1,9 +1,9 @@
 /**
  * PARKIN — Smart Campus Parking
- * Component: GlowCard
+ * Component: GlowCard (Soft 3D Claymorphism Card)
  *
- * Kartu premium dengan border spekular tipis, ambient colored glow,
- * spring micro-interaction saat disentuh, dan efek lift saat hover di Web.
+ * Kartu empuk 3D dengan sudut membulat 24px, bayangan clay berlapis,
+ * squishy jelly press, serta efek lift halus saat hover di Web.
  */
 
 import * as Haptics from 'expo-haptics';
@@ -18,14 +18,13 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
-  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { BorderRadius, MotionTokens } from '../constants/theme';
+import { ClayRadius, getClayShadow, MotionTokens } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
 
@@ -35,9 +34,9 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   innerStyle?: StyleProp<ViewStyle>;
   onPress?: () => void;
-  /** Intensitas glow 0–1. Default 0.18 */
+  /** Intensitas glow 0–1 (dipertahankan untuk kompatibilitas API) */
   glowIntensity?: number;
-  /** Radius glow. Default 20 */
+  /** Radius glow (dipertahankan untuk kompatibilitas API) */
   glowRadius?: number;
   borderRadius?: number;
   disabled?: boolean;
@@ -46,13 +45,11 @@ interface Props {
 
 export default function GlowCard({
   children,
-  glowColor = '#6366F1',
+  glowColor = '#6C5CE7',
   style,
   innerStyle,
   onPress,
-  glowIntensity = 0.18,
-  glowRadius = 20,
-  borderRadius = BorderRadius.xl,
+  borderRadius = ClayRadius.card,
   disabled = false,
   haptic = false,
 }: Props) {
@@ -70,7 +67,7 @@ export default function GlowCard({
       return;
     }
     mounted.value = withTiming(1, {
-      duration: 550,
+      duration: 450,
       easing: Easing.out(Easing.cubic),
     });
   }, [mounted, reducedMotion]);
@@ -82,7 +79,7 @@ export default function GlowCard({
 
   const handlePressOut = () => {
     if (reducedMotion) return;
-    pressed.value = withSpring(0, MotionTokens.springFluid);
+    pressed.value = withSpring(0, MotionTokens.springBouncy);
   };
 
   const handleHoverIn = () => {
@@ -104,32 +101,25 @@ export default function GlowCard({
   };
 
   const containerStyle = useAnimatedStyle(() => {
-    const scale =
-      1 - pressed.value * 0.025 + hovered.value * 0.008;
+    const scale = 1 - pressed.value * 0.04 + hovered.value * 0.008;
     const translateY = hovered.value * -2;
-    const glowOpacity = interpolate(
-      mounted.value + pressed.value * 0.35 + hovered.value * 0.25,
-      [0, 1.4],
-      [0, Math.min(0.45, glowIntensity * 1.25)]
-    );
 
     return {
       transform: [{ scale }, { translateY }],
-      shadowOpacity: glowOpacity,
     };
   });
 
-  const specularBorderColor = isDark
-    ? 'rgba(129, 140, 248, 0.2)'
-    : 'rgba(15, 23, 42, 0.06)';
+  const clayShadow = getClayShadow('card', isDark);
 
   const content = (
     <View
       style={[
         styles.inner,
+        clayShadow,
         {
           borderRadius,
-          borderColor: specularBorderColor,
+          backgroundColor: colors.surface,
+          shadowColor: glowColor,
         },
         innerStyle,
       ]}
@@ -139,19 +129,7 @@ export default function GlowCard({
   );
 
   return (
-    <Animated.View
-      style={[
-        styles.card,
-        {
-          borderRadius,
-          shadowColor: glowColor,
-          shadowRadius: glowRadius,
-          backgroundColor: colors.surface,
-        },
-        containerStyle,
-        style,
-      ]}
-    >
+    <Animated.View style={[styles.card, { borderRadius }, containerStyle, style]}>
       {onPress ? (
         <Pressable
           onPress={handlePress}
@@ -160,6 +138,8 @@ export default function GlowCard({
           onHoverIn={Platform.OS === 'web' ? handleHoverIn : undefined}
           onHoverOut={Platform.OS === 'web' ? handleHoverOut : undefined}
           disabled={disabled}
+          accessible={Platform.OS !== 'web'}
+          accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
           style={styles.pressableFill}
         >
           {content}
@@ -173,8 +153,7 @@ export default function GlowCard({
 
 const styles = StyleSheet.create({
   card: {
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    width: '100%',
   },
   pressableFill: {
     flex: 1,
@@ -182,6 +161,5 @@ const styles = StyleSheet.create({
   },
   inner: {
     overflow: 'hidden',
-    borderWidth: 1,
   },
 });
