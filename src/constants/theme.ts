@@ -82,13 +82,13 @@ export const DarkColors = {
   primaryLight: '#818CF8',
   primaryDark: '#4F46E5',
   secondary: '#F59E0B',
-  background: '#1A1C2E',   // Deep Navy / Indigo #1A1C2E
-  surface: '#232742',      // Dark slate card surface with high contrast
+  background: '#0F1224',   // Deep OLED Navy / Indigo
+  surface: '#191E36',      // Elevated slate card surface
   textPrimary: '#F8FAFC',  // Crisp high-contrast text
   textSecondary: '#94A3B8',// Muted text
   textTertiary: '#64748B', // Subtle text
-  border: '#2E3456',       // Card and row borders
-  borderLight: '#262A46',
+  border: '#2A3154',       // Card and row borders
+  borderLight: '#212744',
 
   // Status colors with dark-mode friendly translucent/tinted backgrounds
   success: '#22C55E',
@@ -205,3 +205,12 @@ export const Shadow = {
     elevation: 8,
   },
 };
+
+export const MotionTokens = {
+  springSnappy: { damping: 16, stiffness: 320, mass: 0.8 },
+  springFluid: { damping: 18, stiffness: 210, mass: 0.9 },
+  springGentle: { damping: 22, stiffness: 150, mass: 1 },
+  durationFast: 180,
+  durationNormal: 320,
+  durationSlow: 650,
+} as const;

@@ -8,7 +8,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PredictionPoint } from '../data/predictionData';
 import { getOccupancyBarColor } from '../utils/parkingStatus';
@@ -36,7 +36,6 @@ export default function PredictionChart({
 }: Props) {
   const colors = useThemeColors();
   const { isDark } = useTheme();
-  const { width } = useWindowDimensions();
   const maxOccupancy = Math.max(...data.map((d) => d.occupancy));
   const minOccupancy = Math.min(...data.map((d) => d.occupancy));
   const barHeight = compact ? 80 : 120;

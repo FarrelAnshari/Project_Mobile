@@ -134,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(
     async (updates: Partial<Pick<UserProfile, 'name'>>): Promise<boolean> => {
       if (!user) return false;
-      const updated = await authUpdateProfile(user.id, updates);
+      const updated = await authUpdateProfile(user.id, updates, user);
       if (updated) {
         setUser(updated);
         return true;

@@ -361,28 +361,46 @@ export async function logout(): Promise<void> {
  */
 export async function updateProfile(
   userId: string,
-  updates: Partial<Pick<UserProfile, 'name'>>
+  updates: Partial<Pick<UserProfile, 'name'>>,
+  fallbackProfile?: UserProfile
 ): Promise<UserProfile | null> {
-  await delay(500);
+  await delay(250);
 
+  const trimmedName = updates.name?.trim();
   const users = await getUsers();
-  const userIdx = users.findIndex((u) => u.id === userId);
-  if (userIdx === -1) return null;
+  const storedProfile = await getData<UserProfile>(STORAGE_KEYS.USER_PROFILE);
 
-  if (updates.name) {
-    users[userIdx].name = updates.name.trim();
+  let userIdx = users.findIndex((u) => u.id === userId);
+  if (userIdx === -1 && (fallbackProfile?.email || storedProfile?.email)) {
+    const matchEmail = (fallbackProfile?.email || storedProfile?.email || '').toLowerCase();
+    userIdx = users.findIndex((u) => u.email.toLowerCase() === matchEmail);
   }
 
-  await saveUsers(users);
+  let profile: UserProfile | null = null;
 
-  const profile: UserProfile = {
-    id: users[userIdx].id,
-    name: users[userIdx].name,
-    email: users[userIdx].email,
-    createdAt: users[userIdx].createdAt,
-  };
+  if (userIdx !== -1) {
+    if (trimmedName) {
+      users[userIdx].name = trimmedName;
+    }
+    await saveUsers(users);
 
-  // Update profile di AsyncStorage
+    profile = {
+      id: users[userIdx].id,
+      name: users[userIdx].name,
+      email: users[userIdx].email,
+      createdAt: users[userIdx].createdAt,
+    };
+  } else if (storedProfile || fallbackProfile) {
+    const base = storedProfile || fallbackProfile!;
+    profile = {
+      ...base,
+      name: trimmedName || base.name,
+    };
+  }
+
+  if (!profile) return null;
+
+  // Simpan profil terbaru ke AsyncStorage agar persisten saat restoreSession()
   await saveData<UserProfile>(STORAGE_KEYS.USER_PROFILE, profile);
 
   return profile;

@@ -24,6 +24,7 @@ import OccupancyChart, { ChartDataPoint } from '../components/OccupancyChart';
 import StatusBadge from '../components/StatusBadge';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
 import AnimatedPressable from '../components/AnimatedPressable';
+import AnimatedSegmentedControl from '../components/AnimatedSegmentedControl';
 import GlowCard from '../components/GlowCard';
 import AnimatedOccupancyBar from '../components/AnimatedOccupancyBar';
 import {
@@ -42,7 +43,7 @@ type DayTab = 'today' | 'tomorrow';
 
 export default function PredictionScreen() {
   const router = useRouter();
-  const { horizontalPadding, isWide, cardWidth } = useResponsive();
+  const { horizontalPadding, isWide } = useResponsive();
   const colors = useThemeColors();
   const { isDark } = useTheme();
   const [activeDay, setActiveDay] = useState<DayTab>('today');
@@ -90,35 +91,15 @@ export default function PredictionScreen() {
           </View>
 
           {/* Day tabs */}
-          <View style={[styles.tabs, { backgroundColor: isDark ? colors.surface : '#EDE9FE' }]} accessibilityRole="tablist">
-            {[
-              { id: 'today' as DayTab, label: 'Hari Ini' },
-              { id: 'tomorrow' as DayTab, label: 'Besok' },
-            ].map((tab) => (
-              <AnimatedPressable
-                key={tab.id}
-                pressScale={0.95}
-                style={[
-                  styles.tab,
-                  activeDay === tab.id && [styles.tabActive, { backgroundColor: colors.primary }],
-                ]}
-                onPress={() => setActiveDay(tab.id)}
-                accessibilityRole="button"
-                accessibilityLabel={tab.label}
-                accessibilityState={{ selected: activeDay === tab.id }}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    { color: activeDay === tab.id ? Colors.white : colors.textSecondary },
-                    activeDay === tab.id && styles.tabTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </AnimatedPressable>
-            ))}
-          </View>
+          <AnimatedSegmentedControl<DayTab>
+            value={activeDay}
+            onChange={setActiveDay}
+            style={{ marginBottom: Spacing.lg }}
+            options={[
+              { value: 'today', label: 'Hari Ini', icon: 'today-outline' },
+              { value: 'tomorrow', label: 'Besok', icon: 'calendar-outline' },
+            ]}
+          />
 
           {/* Full prediction chart — OccupancyChart (animated bars) */}
           <View style={[Shadow.sm, styles.chartContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>

@@ -2,24 +2,28 @@
  * PARKIN — Smart Campus Parking
  * Component: AnimatedPressable
  *
- * Wrapper pressable dengan spring physics micro-interaction.
- * Menggantikan TouchableOpacity biasa untuk efek yang lebih hidup.
- *
- * Usage:
- *   <AnimatedPressable onPress={...} style={...}>
- *     <Text>Tekan Saya</Text>
- *   </AnimatedPressable>
+ * Wrapper interaktif dengan spring physics micro-interaction,
+ * efek hover halus untuk Web, serta dukungan opsional umpan balik haptik.
  */
 
+import * as Haptics from 'expo-haptics';
 import React from 'react';
-import { StyleProp, ViewStyle, AccessibilityState } from 'react-native';
-import { GestureDetector, Gesture } from 'react-native-gesture-handler';
+import {
+  AccessibilityState,
+  Platform,
+  Pressable,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import Animated, {
-  useSharedValue,
   useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
   withSpring,
-  runOnJS,
 } from 'react-native-reanimated';
+import { MotionTokens } from '../constants/theme';
+
+const ReanimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface Props {
   children: React.ReactNode;
@@ -28,6 +32,8 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   /** Scale saat ditekan. Default 0.95 */
   pressScale?: number;
+  /** Aktifkan feedback haptik ringan saat ditekan di perangkat mobile */
+  haptic?: boolean;
   /** Apakah interaksi dinonaktifkan */
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -41,52 +47,71 @@ export default function AnimatedPressable({
   onLongPress,
   style,
   pressScale = 0.95,
+  haptic = false,
   disabled = false,
   accessibilityLabel,
   accessibilityRole = 'button',
   accessibilityState,
 }: Props) {
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const translateY = useSharedValue(0);
   const opacity = useSharedValue(1);
 
-  const tap = Gesture.Tap()
-    .enabled(!disabled)
-    .onBegin(() => {
-      scale.value = withSpring(pressScale, { damping: 12, stiffness: 300 });
-      opacity.value = withSpring(0.82, { damping: 12, stiffness: 300 });
-    })
-    .onFinalize((e, success) => {
-      scale.value = withSpring(1, { damping: 10, stiffness: 200 });
-      opacity.value = withSpring(1, { damping: 10, stiffness: 200 });
-      if (success && onPress) {
-        runOnJS(onPress)();
-      }
-    });
+  const handlePressIn = () => {
+    if (reducedMotion) return;
+    scale.value = withSpring(pressScale, MotionTokens.springSnappy);
+    translateY.value = withSpring(0, MotionTokens.springSnappy);
+    opacity.value = withSpring(0.86, MotionTokens.springSnappy);
+  };
 
-  const longPress = Gesture.LongPress()
-    .enabled(!disabled && !!onLongPress)
-    .minDuration(500)
-    .onStart(() => {
-      if (onLongPress) runOnJS(onLongPress)();
-    });
+  const handlePressOut = () => {
+    if (reducedMotion) return;
+    scale.value = withSpring(1, MotionTokens.springFluid);
+    translateY.value = withSpring(0, MotionTokens.springFluid);
+    opacity.value = withSpring(1, MotionTokens.springFluid);
+  };
 
-  const composed = Gesture.Exclusive(longPress, tap);
+  const handleHoverIn = () => {
+    if (disabled || reducedMotion) return;
+    scale.value = withSpring(1.015, MotionTokens.springSnappy);
+    translateY.value = withSpring(-1.5, MotionTokens.springSnappy);
+  };
+
+  const handleHoverOut = () => {
+    if (reducedMotion) return;
+    scale.value = withSpring(1, MotionTokens.springFluid);
+    translateY.value = withSpring(0, MotionTokens.springFluid);
+  };
+
+  const handlePress = () => {
+    if (disabled) return;
+    if (haptic && Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    onPress?.();
+  };
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: scale.value }, { translateY: translateY.value }],
     opacity: opacity.value,
   }));
 
   return (
-    <GestureDetector gesture={composed}>
-      <Animated.View
-        style={[animStyle, style]}
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole={accessibilityRole}
-        accessibilityState={accessibilityState}
-      >
-        {children}
-      </Animated.View>
-    </GestureDetector>
+    <ReanimatedPressable
+      onPress={handlePress}
+      onLongPress={onLongPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onHoverIn={Platform.OS === 'web' ? handleHoverIn : undefined}
+      onHoverOut={Platform.OS === 'web' ? handleHoverOut : undefined}
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
+      style={[animStyle, style]}
+    >
+      {children}
+    </ReanimatedPressable>
   );
 }

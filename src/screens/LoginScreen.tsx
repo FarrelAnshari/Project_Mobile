@@ -37,6 +37,8 @@ import {
   BorderRadius,
 } from '../constants/theme';
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
 // Validasi email sederhana
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -82,12 +84,12 @@ export default function LoginScreen() {
         Animated.timing(verifyOpacity, {
           toValue: 1,
           duration: 250,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.spring(verifyScale, {
           toValue: 1,
           friction: 6,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]).start();
 
@@ -96,7 +98,7 @@ export default function LoginScreen() {
           toValue: 1,
           duration: 1000,
           easing: Easing.linear,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         })
       );
       spinAnimation.start();
@@ -109,7 +111,7 @@ export default function LoginScreen() {
       verifyScale.setValue(0.9);
       spinValue.setValue(0);
     }
-  }, [isVerifying]);
+  }, [isVerifying, spinValue, verifyOpacity, verifyScale]);
 
   // Animate biometric scanner modal
   useEffect(() => {
@@ -122,12 +124,12 @@ export default function LoginScreen() {
           Animated.timing(pulseAnim, {
             toValue: 1.25,
             duration: 800,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(pulseAnim, {
             toValue: 1,
             duration: 800,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
         ])
       );
@@ -139,13 +141,13 @@ export default function LoginScreen() {
             toValue: 70,
             duration: 900,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(scanLineAnim, {
             toValue: 0,
             duration: 900,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
         ])
       );
@@ -159,7 +161,7 @@ export default function LoginScreen() {
       pulseLoop?.stop();
       scanLoop?.stop();
     };
-  }, [biometricModalVisible, scanStatus]);
+  }, [biometricModalVisible, scanStatus, pulseAnim, scanLineAnim]);
 
   function validateFields(): boolean {
     let valid = true;

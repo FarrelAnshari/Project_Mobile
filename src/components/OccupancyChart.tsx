@@ -2,29 +2,36 @@
  * PARKIN — Smart Campus Parking
  * Component: OccupancyChart
  *
- * Bar chart modern menggunakan React Native Views + Reanimated.
- * Tidak membutuhkan library eksternal (Recharts, Victory, dll.).
- * Cocok untuk halaman Prediksi dan Riwayat Kepadatan.
+ * Interactive bar chart modern dengan Reanimated spring entrance,
+ * inspeksi bar lewat tap/hover, kapsul rounded dengan sheen atas,
+ * dan badge status otomatis.
  */
 
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
-  useSharedValue,
+  FadeInDown,
   useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
   withDelay,
-  withTiming,
-  Easing,
+  withSpring,
 } from 'react-native-reanimated';
-import { Colors, FontSize, FontWeight, Spacing, BorderRadius } from '../constants/theme';
-
+import {
+  BorderRadius,
+  Colors,
+  FontSize,
+  FontWeight,
+  MotionTokens,
+  Spacing,
+} from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
 
 export interface ChartDataPoint {
-  label: string;  // X-axis label (e.g., "08:00", "Sen")
-  value: number;  // 0–100 occupancy percent
-  highlight?: boolean; // highlight current hour / today
+  label: string;
+  value: number;
+  highlight?: boolean;
 }
 
 interface Props {
@@ -35,11 +42,22 @@ interface Props {
   compact?: boolean;
 }
 
-function getBarColor(value: number, isHighlight: boolean, primaryColor: string): string {
+function getBarColor(
+  value: number,
+  isHighlight: boolean,
+  primaryColor: string
+): string {
   if (isHighlight) return primaryColor;
   if (value < 50) return Colors.success;
   if (value < 80) return Colors.warning;
   return Colors.danger;
+}
+
+function getStatusLabel(value: number): string {
+  if (value < 40) return 'Sepi';
+  if (value < 65) return 'Sedang';
+  if (value < 85) return 'Ramai';
+  return 'Hampir Penuh';
 }
 
 function AnimatedBar({
@@ -47,28 +65,31 @@ function AnimatedBar({
   maxHeight,
   color,
   delay,
-  isHighlight,
+  isActive,
 }: {
   value: number;
   maxHeight: number;
   color: string;
   delay: number;
-  isHighlight: boolean;
+  isActive: boolean;
 }) {
-  const height = useSharedValue(0);
+  const reducedMotion = useReducedMotion();
+  const targetHeight = Math.max(4, (value / 100) * maxHeight);
+  const barHeight = useSharedValue(reducedMotion ? targetHeight : 0);
 
   useEffect(() => {
-    height.value = withDelay(
+    if (reducedMotion) {
+      barHeight.value = targetHeight;
+      return;
+    }
+    barHeight.value = withDelay(
       delay,
-      withTiming((value / 100) * maxHeight, {
-        duration: 600,
-        easing: Easing.out(Easing.cubic),
-      })
+      withSpring(targetHeight, MotionTokens.springFluid)
     );
-  }, [value]);
+  }, [barHeight, delay, reducedMotion, targetHeight]);
 
   const barStyle = useAnimatedStyle(() => ({
-    height: height.value,
+    height: barHeight.value,
   }));
 
   return (
@@ -78,12 +99,13 @@ function AnimatedBar({
         barStyle,
         {
           backgroundColor: color,
-          borderTopLeftRadius: 4,
-          borderTopRightRadius: 4,
+          shadowColor: color,
         },
-        isHighlight && styles.barHighlight,
+        isActive && styles.barHighlight,
       ]}
-    />
+    >
+      <View pointerEvents="none" style={styles.barSheen} />
+    </Animated.View>
   );
 }
 
@@ -96,20 +118,75 @@ export default function OccupancyChart({
 }: Props) {
   const colors = useThemeColors();
   const { isDark } = useTheme();
-  const { width } = useWindowDimensions();
-  const chartMaxHeight = height - 32; // leave room for labels
+  const defaultIdx = data.findIndex((d) => d.highlight);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(
+    defaultIdx >= 0 ? defaultIdx : null
+  );
+
+  const chartMaxHeight = height - 32;
   const yLabels = [100, 75, 50, 25, 0];
+
+  const inspectedIdx =
+    selectedIdx !== null && data[selectedIdx]
+      ? selectedIdx
+      : defaultIdx >= 0
+      ? defaultIdx
+      : null;
+  const inspectedPoint = inspectedIdx !== null ? data[inspectedIdx] : null;
+  const inspectedColor = inspectedPoint
+    ? getBarColor(
+        inspectedPoint.value,
+        !!inspectedPoint.highlight,
+        colors.primary
+      )
+    : colors.primary;
 
   return (
     <View style={styles.wrapper}>
-      {title && <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>}
+      <View style={styles.topHeaderRow}>
+        {title ? (
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            {title}
+          </Text>
+        ) : (
+          <View />
+        )}
+
+        {!compact && inspectedPoint && (
+          <Animated.View
+            entering={FadeInDown.duration(180)}
+            key={`${inspectedPoint.label}-${inspectedPoint.value}`}
+            style={[
+              styles.inspectorPill,
+              {
+                backgroundColor: inspectedColor + (isDark ? '24' : '15'),
+                borderColor: inspectedColor + '50',
+              },
+            ]}
+          >
+            <View
+              style={[styles.inspectorDot, { backgroundColor: inspectedColor }]}
+            />
+            <Text style={[styles.inspectorText, { color: colors.textPrimary }]}>
+              {inspectedPoint.label} •{' '}
+              <Text style={{ color: inspectedColor, fontWeight: FontWeight.extrabold }}>
+                {inspectedPoint.value}%
+              </Text>{' '}
+              ({getStatusLabel(inspectedPoint.value)})
+            </Text>
+          </Animated.View>
+        )}
+      </View>
 
       <View style={[styles.chartArea, { height }]}>
         {/* Y-axis labels */}
         {showYAxis && !compact && (
           <View style={styles.yAxis}>
             {yLabels.map((val) => (
-              <Text key={val} style={[styles.yLabel, { color: colors.textTertiary }]}>
+              <Text
+                key={val}
+                style={[styles.yLabel, { color: colors.textTertiary }]}
+              >
                 {val}%
               </Text>
             ))}
@@ -118,59 +195,72 @@ export default function OccupancyChart({
 
         {/* Grid + Bars */}
         <View style={styles.barsContainer}>
-          {/* Horizontal grid lines */}
-          {!compact && [75, 50, 25].map((pct) => (
-            <View
-              key={pct}
-              style={[
-                styles.gridLine,
-                {
-                  bottom: (pct / 100) * chartMaxHeight + 20,
-                  backgroundColor: isDark ? colors.border : Colors.borderLight,
-                },
-              ]}
-            />
-          ))}
+          {!compact &&
+            [75, 50, 25].map((pct) => (
+              <View
+                key={pct}
+                style={[
+                  styles.gridLine,
+                  {
+                    bottom: (pct / 100) * chartMaxHeight + 20,
+                    backgroundColor: isDark ? colors.border : Colors.borderLight,
+                  },
+                ]}
+              />
+            ))}
 
-          {/* Bars */}
           <View style={styles.barsRow}>
             {data.map((point, idx) => {
-              const color = getBarColor(point.value, !!point.highlight, colors.primary);
+              const isSelected = inspectedIdx === idx;
+              const color = getBarColor(
+                point.value,
+                !!point.highlight || isSelected,
+                colors.primary
+              );
               return (
-                <View key={idx} style={styles.barColumn}>
-                  {/* Value label on top */}
-                  {!compact && point.highlight && (
+                <Pressable
+                  key={`${point.label}-${idx}`}
+                  onPress={!compact ? () => setSelectedIdx(idx) : undefined}
+                  onHoverIn={
+                    !compact && Platform.OS === 'web'
+                      ? () => setSelectedIdx(idx)
+                      : undefined
+                  }
+                  style={styles.barColumn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${point.label}, kepadatan ${point.value} persen`}
+                >
+                  {!compact && isSelected && (
                     <Text style={[styles.valueLabel, { color }]}>
                       {point.value}%
                     </Text>
                   )}
                   <View
-                    style={[
-                      styles.barTrack,
-                      { height: chartMaxHeight },
-                    ]}
+                    style={[styles.barTrack, { height: chartMaxHeight }]}
                   >
                     <AnimatedBar
                       value={point.value}
                       maxHeight={chartMaxHeight}
                       color={color}
-                      delay={idx * 40}
-                      isHighlight={!!point.highlight}
+                      delay={idx * 35}
+                      isActive={isSelected}
                     />
                   </View>
-                  {/* X-axis label */}
                   <Text
                     style={[
                       styles.xLabel,
                       { color: colors.textTertiary },
-                      point.highlight && [styles.xLabelHighlight, { color: colors.primary }],
+                      (point.highlight || isSelected) && [
+                        styles.xLabelHighlight,
+                        { color: colors.primary },
+                      ],
                       compact && styles.xLabelCompact,
                     ]}
                     numberOfLines={1}
                   >
                     {point.label}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -184,13 +274,17 @@ export default function OccupancyChart({
             { label: 'Tersedia', color: Colors.success },
             { label: 'Ramai', color: Colors.warning },
             { label: 'Penuh', color: Colors.danger },
-            { label: 'Sekarang', color: colors.primary },
+            { label: 'Terpilih', color: colors.primary },
           ].map((item) => (
             <View key={item.label} style={styles.legendItem}>
               <View
                 style={[styles.legendDot, { backgroundColor: item.color }]}
               />
-              <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>{item.label}</Text>
+              <Text
+                style={[styles.legendLabel, { color: colors.textSecondary }]}
+              >
+                {item.label}
+              </Text>
             </View>
           ))}
         </View>
@@ -203,11 +297,36 @@ const styles = StyleSheet.create({
   wrapper: {
     gap: Spacing.sm,
   },
+  topHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    minHeight: 26,
+  },
   title: {
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
     color: Colors.textPrimary,
-    marginBottom: Spacing.xs,
+  },
+  inspectorPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+  },
+  inspectorDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  inspectorText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.semibold,
   },
   chartArea: {
     flexDirection: 'row',
@@ -239,7 +358,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    paddingBottom: 20, // space for x-labels
+    paddingBottom: 20,
   },
   barColumn: {
     flex: 1,
@@ -247,19 +366,26 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   barTrack: {
-    width: '60%',
+    width: '62%',
     justifyContent: 'flex-end',
   },
   bar: {
     width: '100%',
-    minHeight: 3,
+    minHeight: 4,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    overflow: 'hidden',
+  },
+  barSheen: {
+    height: 3,
+    width: '100%',
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
   },
   barHighlight: {
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.42,
+    shadowRadius: 8,
+    elevation: 4,
   },
   valueLabel: {
     fontSize: 9,

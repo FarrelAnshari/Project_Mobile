@@ -125,14 +125,13 @@ function ToastItem({
   const scale = useSharedValue(0.92);
 
   const dismiss = useCallback(() => {
-    'worklet';
     translateY.value = withTiming(-80, { duration: 250, easing: Easing.in(Easing.cubic) });
     opacity.value = withTiming(0, { duration: 200 }, (finished) => {
       if (finished) {
         runOnJS(onDismiss)(toast.id);
       }
     });
-  }, [toast.id, onDismiss]);
+  }, [opacity, translateY, toast.id, onDismiss]);
 
   useEffect(() => {
     // Entry animation
@@ -147,7 +146,7 @@ function ToastItem({
     }, duration);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [dismiss, opacity, scale, toast.duration, translateY]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }, { scale: scale.value }],

@@ -20,6 +20,7 @@ import StatusBadge from '../components/StatusBadge';
 import OccupancyChart from '../components/OccupancyChart';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
 import AnimatedPressable from '../components/AnimatedPressable';
+import AnimatedSegmentedControl from '../components/AnimatedSegmentedControl';
 import AnimatedOccupancyBar from '../components/AnimatedOccupancyBar';
 import {
   Colors,
@@ -36,7 +37,7 @@ import { useResponsive } from '../utils/responsive';
 type FilterType = 'hari' | 'minggu';
 
 export default function HistoryScreen() {
-  const { horizontalPadding, isWide, cardWidth } = useResponsive();
+  const { horizontalPadding } = useResponsive();
   const colors = useThemeColors();
   const { isDark } = useTheme();
   const [filter, setFilter] = useState<FilterType>('hari');
@@ -67,40 +68,15 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Filter tabs (Overlapping) */}
-        <View style={[styles.overlappingTabs, { backgroundColor: isDark ? colors.surface : '#EDE9FE' }]} accessibilityRole="tablist">
-          {[
-            { id: 'hari' as FilterType, label: 'Per Hari', icon: 'calendar-outline' as const },
-            { id: 'minggu' as FilterType, label: 'Per Minggu', icon: 'calendar-number-outline' as const },
-          ].map((f) => (
-            <AnimatedPressable
-              key={f.id}
-              pressScale={0.95}
-              style={[
-                styles.filterTab,
-                filter === f.id && [styles.filterTabActive, { backgroundColor: colors.primary }],
-              ]}
-              onPress={() => setFilter(f.id)}
-              accessibilityRole="button"
-              accessibilityLabel={f.label}
-              accessibilityState={{ selected: filter === f.id }}
-            >
-              <Ionicons 
-                name={f.icon} 
-                size={16} 
-                color={filter === f.id ? Colors.white : colors.textSecondary} 
-              />
-              <Text
-                style={[
-                  styles.filterTabText,
-                  { color: filter === f.id ? Colors.white : colors.textSecondary },
-                  filter === f.id && styles.filterTabTextActive,
-                ]}
-              >
-                {f.label}
-              </Text>
-            </AnimatedPressable>
-          ))}
-        </View>
+        <AnimatedSegmentedControl<FilterType>
+          value={filter}
+          onChange={setFilter}
+          style={{ marginTop: -24, marginBottom: Spacing.lg }}
+          options={[
+            { value: 'hari', label: 'Per Hari', icon: 'calendar-outline' },
+            { value: 'minggu', label: 'Per Minggu', icon: 'calendar-number-outline' },
+          ]}
+        />
 
         {filter === 'hari' ? (
           <>

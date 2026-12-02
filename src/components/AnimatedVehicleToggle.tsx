@@ -89,7 +89,7 @@ export default function AnimatedVehicleToggle({ value, onChange }: Props) {
       pillX.value = withSpring(tabOffsets[currentIndex], { damping: 18, stiffness: 300 });
       pillWidth.value = withSpring(tabWidths[currentIndex], { damping: 18, stiffness: 300 });
     }
-  }, [tabOffsets, tabWidths, currentIndex]);
+  }, [tabOffsets, tabWidths, currentIndex, pillWidth, pillX]);
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillX.value }],

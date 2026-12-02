@@ -6,7 +6,7 @@
  * Mobile (<768px):  Glassmorphism Floating Bottom Navigation Bar
  */
 
-import { Tabs, useRouter, useSegments, usePathname } from 'expo-router';
+import { Tabs, useRouter, usePathname } from 'expo-router';
 import {
   Platform,
   StyleSheet,
@@ -17,10 +17,14 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FontWeight, FontSize, BorderRadius, Spacing } from '../../constants/theme';
+import { FontWeight, BorderRadius } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useUserPreferences } from '../../context/UserPreferencesContext';
+import AnimatedPressable from '../../components/AnimatedPressable';
+import ShimmerSweep from '../../components/ShimmerSweep';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
   withSpring,
@@ -31,7 +35,7 @@ import Animated, {
   Extrapolation,
   runOnJS,
 } from 'react-native-reanimated';
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 
 function triggerHaptic() {
@@ -68,7 +72,10 @@ function PulsingDot({ color }: { color: string }) {
       -1,
       false
     );
-  }, []);
+    return () => {
+      cancelAnimation(pulse);
+    };
+  }, [pulse]);
   const anim = useAnimatedStyle(() => ({
     transform: [{ scale: pulse.value }],
     opacity: interpolate(pulse.value, [1, 1.7], [0.85, 0.15], Extrapolation.CLAMP),
@@ -113,7 +120,10 @@ function AnimatedTabItem({
     } else {
       glowPulse.value = withTiming(1, { duration: 300 });
     }
-  }, [focused]);
+    return () => {
+      cancelAnimation(glowPulse);
+    };
+  }, [focused, glowOpacity, glowPulse, iconScale, indicatorScale, labelOpacity, tab.isCenter]);
 
   const handlePress = useCallback(() => {
     pressScale.value = withSequence(
@@ -122,7 +132,7 @@ function AnimatedTabItem({
     );
     runOnJS(triggerHaptic)();
     onPress?.();
-  }, [onPress]);
+  }, [onPress, pressScale]);
 
   const wrapAnim      = useAnimatedStyle(() => ({ transform: [{ scale: pressScale.value }] }));
   const iconAnim      = useAnimatedStyle(() => ({ transform: [{ scale: iconScale.value }] }));
@@ -268,13 +278,15 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
   const router = useRouter();
   const { colors, isDark, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
+  const { displayName: preferredName } = useUserPreferences();
+  const [hoveredTab, setHoveredTab] = useState<string | null>(null);
 
   const handleNav = (tabName: string) => {
     const target = tabName === 'index' ? '/(tabs)' : `/(tabs)/${tabName}`;
     router.replace(target as any);
   };
 
-  const displayName = user?.name || 'Pengguna PARKIN';
+  const displayName = preferredName || user?.name || 'Pengguna PARKIN';
   const role = user?.email?.includes('dosen') ? 'Dosen' : 'Mahasiswa';
 
   return (
@@ -315,8 +327,9 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
         </Text>
         {TABS.map((tab) => {
           const isActive = currentTab === tab.name;
+          const isHovered = hoveredTab === tab.name && !isActive;
           return (
-            <TouchableOpacity
+            <Pressable
               key={tab.name}
               style={[
                 styles.sidebarNavItem,
@@ -329,21 +342,39 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
                     borderLeftColor: colors.primary,
                   },
                 ],
+                isHovered && {
+                  backgroundColor: isDark
+                    ? 'rgba(129, 140, 248, 0.1)'
+                    : 'rgba(99, 102, 241, 0.05)',
+                  transform: [{ translateX: 3 }],
+                },
               ]}
               onPress={() => handleNav(tab.name)}
-              activeOpacity={0.7}
+              onHoverIn={
+                Platform.OS === 'web' ? () => setHoveredTab(tab.name) : undefined
+              }
+              onHoverOut={
+                Platform.OS === 'web' ? () => setHoveredTab(null) : undefined
+              }
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
             >
               <Ionicons
                 name={isActive ? tab.iconFocused : tab.icon}
                 size={20}
-                color={isActive ? colors.primary : colors.textSecondary}
+                color={
+                  isActive || isHovered ? colors.primary : colors.textSecondary
+                }
               />
               <Text
                 style={[
                   styles.sidebarNavLabel,
-                  { color: isActive ? colors.primary : colors.textSecondary },
+                  {
+                    color:
+                      isActive || isHovered
+                        ? colors.primary
+                        : colors.textSecondary,
+                  },
                   isActive && styles.sidebarNavLabelActive,
                 ]}
               >
@@ -352,46 +383,69 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
               {isActive && (
                 <View style={[styles.activePill, { backgroundColor: colors.primary }]} />
               )}
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>
 
       {/* Quick Scan Action */}
       <View style={styles.sidebarActionSection}>
-        <TouchableOpacity
+        <AnimatedPressable
           style={[styles.sidebarScanBtn, { backgroundColor: colors.primary }]}
           onPress={() => router.push('/scanner' as any)}
-          activeOpacity={0.85}
+          pressScale={0.96}
+          accessibilityLabel="Pindai Tiket Parkir"
         >
+          <ShimmerSweep delayMs={2500} durationMs={950} />
           <Ionicons name="scan-outline" size={18} color="#FFFFFF" />
           <Text style={styles.sidebarScanBtnText}>Pindai Tiket Parkir</Text>
-        </TouchableOpacity>
+        </AnimatedPressable>
       </View>
 
       {/* Sidebar Footer */}
       <View style={[styles.sidebarFooter, { borderTopColor: colors.border }]}>
-        {/* Theme toggle */}
-        <TouchableOpacity
-          style={[
-            styles.themeToggleBtn,
-            {
-              backgroundColor: isDark ? colors.background : '#F1F5F9',
-              borderColor: colors.border,
-            },
-          ]}
-          onPress={toggleTheme}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={isDark ? 'moon' : 'sunny'}
-            size={16}
-            color={isDark ? '#818CF8' : '#F59E0B'}
-          />
-          <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
-            {isDark ? 'Mode Gelap' : 'Mode Terang'}
-          </Text>
-        </TouchableOpacity>
+        {/* Quick footer actions: Theme toggle + Settings */}
+        <View style={styles.footerQuickRow}>
+          <AnimatedPressable
+            style={[
+              styles.themeToggleBtn,
+              {
+                backgroundColor: isDark ? colors.background : '#F1F5F9',
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={toggleTheme}
+            pressScale={0.96}
+            accessibilityLabel={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
+          >
+            <Ionicons
+              name={isDark ? 'moon' : 'sunny'}
+              size={15}
+              color={isDark ? '#818CF8' : '#F59E0B'}
+            />
+            <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
+              {isDark ? 'Gelap' : 'Terang'}
+            </Text>
+          </AnimatedPressable>
+
+          <AnimatedPressable
+            style={[
+              styles.settingsShortcutBtn,
+              {
+                backgroundColor: isDark ? colors.background : '#F1F5F9',
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={() => router.push('/settings' as any)}
+            pressScale={0.95}
+            accessibilityLabel="Buka Pengaturan"
+          >
+            <Ionicons name="settings-outline" size={16} color={colors.primary} />
+            <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
+              Pengaturan
+            </Text>
+          </AnimatedPressable>
+        </View>
 
         {/* User info row */}
         <View style={styles.userInfoRow}>
@@ -623,11 +677,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     gap: 8,
+    overflow: 'hidden',
+    position: 'relative',
     shadowColor: '#6366F1',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 4,
   },
   sidebarScanBtnText: {
     color: '#FFFFFF',
@@ -640,14 +696,29 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     gap: 14,
   },
+  footerQuickRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   themeToggleBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,
-    gap: 8,
+    gap: 6,
+  },
+  settingsShortcutBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 6,
   },
   themeToggleText: {
     fontSize: 12,
@@ -698,7 +769,7 @@ const styles = StyleSheet.create({
     paddingBottom:        Platform.OS === 'ios' ? 20 : 0,
     borderTopLeftRadius:  22,
     borderTopRightRadius: 22,
-    borderTopWidth:       0.5,
+    borderTopWidth:       1,
     elevation:            28,
     shadowColor:          '#000',
     shadowOffset:         { width: 0, height: -4 },
