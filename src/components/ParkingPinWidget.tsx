@@ -6,7 +6,7 @@
  * Data persisted via AsyncStorage.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -62,11 +62,7 @@ export default function ParkingPinWidget() {
   const cardScale = useSharedValue(1);
   const checkScale = useSharedValue(0);
 
-  useEffect(() => {
-    loadPin();
-  }, []);
-
-  const loadPin = async () => {
+  const loadPin = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
@@ -74,7 +70,17 @@ export default function ParkingPinWidget() {
         checkScale.value = withSpring(1);
       }
     } catch {}
-  };
+  }, [checkScale]);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (isMounted) {
+      loadPin();
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [loadPin]);
 
   const savePin = async () => {
     if (!inputZone.trim()) return;

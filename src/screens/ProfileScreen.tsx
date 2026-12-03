@@ -7,38 +7,43 @@
  * Fitur: Edit profil, Ubah password, Logout, Notifikasi, Tentang.
  */
 
-import React, { useState, useCallback } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  Switch,
-  StyleSheet,
-  SafeAreaView,
-  Modal,
-  TextInput,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import {
+  BorderRadius,
+  ClayRadius,
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
-  BorderRadius,
+  getClayShadow,
   Shadow,
+  Spacing,
 } from '../constants/theme';
-import { useResponsive } from '../utils/responsive';
+import { ClayFloatingShapes } from '../components/clay';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
+import { useUserPreferences } from '../context/UserPreferencesContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { saveData, STORAGE_KEYS } from '../services/asyncStorageService';
 import { getAccessToken } from '../services/secureStorageService';
+import { useResponsive } from '../utils/responsive';
 
 // ============================================================
 // Types
@@ -59,8 +64,10 @@ interface A11ySettings {
 // ============================================================
 export default function ProfileScreen() {
   const router = useRouter();
-  const { horizontalPadding, isWide, cardWidth } = useResponsive();
-  const { user, logout, updateProfile, changePassword } = useAuth();
+  const { horizontalPadding } = useResponsive();
+  const { user, logout, changePassword } = useAuth();
+  const { displayName, defaultVehicle, favoriteParkingName, updateDisplayName } = useUserPreferences();
+  const toast = useToast();
   const { themeMode, isDark, colors, setThemeMode, toggleTheme } = useTheme();
   const { isOffline } = useOnlineStatus();
 
@@ -77,7 +84,7 @@ export default function ProfileScreen() {
 
   // Edit profil modal
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [editName, setEditName] = useState(user?.name ?? '');
+  const [editName, setEditName] = useState(displayName);
   const [editNameError, setEditNameError] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
@@ -164,9 +171,12 @@ export default function ProfileScreen() {
     }
     setEditLoading(true);
     try {
-      const success = await updateProfile({ name: editName.trim() });
+      const success = await updateDisplayName(editName.trim());
       if (success) {
         setEditModalVisible(false);
+        toast.success(`Nama "${editName.trim()}" tersinkronisasi di seluruh halaman.`, {
+          title: 'Profil Diperbarui',
+        });
       } else {
         setEditNameError('Gagal memperbarui nama. Coba lagi.');
       }
@@ -208,19 +218,21 @@ export default function ProfileScreen() {
   }
 
   // Inisial avatar dari nama user
-  const avatarInitial = user?.name
-    ? user.name
-        .split(' ')
-        .map((w) => w[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2)
+  const avatarInitial = displayName
+    ? displayName
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2)
     : '?';
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* PURPLE HEADER SECTION */}
-      <View style={[styles.purpleHeader, { backgroundColor: isDark ? colors.surface : colors.primary }]}>
+      {/* SOFT CLAY HEADER SECTION */}
+      <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
+        <ClayFloatingShapes variant="header" />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
         <SafeAreaView>
@@ -240,9 +252,21 @@ export default function ProfileScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ===== Header Profil (Overlapping) ===== */}
-        <View style={[styles.overlappingCard, { backgroundColor: colors.surface, borderColor: colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
-          <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
+        {/* ===== Header Profil (Overlapping Clay Card) ===== */}
+        <View
+          style={[
+            styles.overlappingCard,
+            getClayShadow('card', isDark),
+            { backgroundColor: colors.surface },
+          ]}
+        >
+          <View
+            style={[
+              styles.avatarCircle,
+              getClayShadow('button', isDark),
+              { backgroundColor: colors.primary },
+            ]}
+          >
             <Text style={styles.avatarText}>{avatarInitial}</Text>
           </View>
           <View style={styles.profileInfo}>
@@ -251,7 +275,7 @@ export default function ProfileScreen() {
               accessibilityRole="header"
               numberOfLines={1}
             >
-              {user?.name ?? 'Pengguna'}
+              {displayName}
             </Text>
             <Text style={[styles.profileEmail, { color: colors.textSecondary }]} numberOfLines={1}>
               {user?.email ?? '-'}
@@ -260,11 +284,29 @@ export default function ProfileScreen() {
               <Ionicons name="checkmark-circle" size={12} color={colors.success} />
               <Text style={[styles.accountBadgeText, { color: colors.success }]}>Akun Aktif</Text>
             </View>
+            <View style={styles.prefSummaryRow}>
+              <View style={[styles.prefBadge, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                <Ionicons
+                  name={defaultVehicle === 'mobil' ? 'car-outline' : 'bicycle-outline'}
+                  size={12}
+                  color={colors.primary}
+                />
+                <Text style={[styles.prefBadgeText, { color: colors.textSecondary }]}>
+                  {defaultVehicle === 'mobil' ? 'Mobil' : 'Motor'}
+                </Text>
+              </View>
+              <View style={[styles.prefBadge, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                <Ionicons name="star" size={11} color="#F59E0B" />
+                <Text style={[styles.prefBadgeText, { color: colors.textSecondary }]}>
+                  {favoriteParkingName}
+                </Text>
+              </View>
+            </View>
           </View>
           <TouchableOpacity
             style={[styles.editProfileBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
             onPress={() => {
-              setEditName(user?.name ?? '');
+              setEditName(displayName);
               setEditModalVisible(true);
             }}
             accessibilityRole="button"
@@ -282,13 +324,14 @@ export default function ProfileScreen() {
           <View style={[styles.menuList, Shadow.sm, { backgroundColor: colors.surface, borderColor: colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
             <MenuRow
               icon="person-outline"
-              label="Edit Profil"
+              label="Edit Nama Profil"
+              subtitle="Perubahan langsung tersinkron ke Beranda & Pengaturan"
               onPress={() => {
-                setEditName(user?.name ?? '');
+                setEditName(displayName);
                 setEditModalVisible(true);
               }}
               isLast
-              accessibilityLabel="Edit profil"
+              accessibilityLabel="Edit nama profil"
             />
           </View>
         </View>
@@ -325,8 +368,15 @@ export default function ProfileScreen() {
               label="Notifikasi"
               subtitle="Kelola izin, perangkat terdaftar & uji notifikasi"
               onPress={() => router.push('/notifications' as any)}
-              isLast
               accessibilityLabel="Buka pusat notifikasi"
+            />
+            <MenuRow
+              icon="settings-outline"
+              label="Pengaturan Aplikasi"
+              subtitle="Tema, preferensi parkir & status aplikasi"
+              onPress={() => router.push('/settings' as any)}
+              isLast
+              accessibilityLabel="Buka pengaturan aplikasi"
             />
           </View>
         </View>
@@ -854,12 +904,12 @@ function MenuRow({
   const Wrapper = onPress ? TouchableOpacity : View;
   const wrapperProps = onPress
     ? {
-        onPress,
-        activeOpacity: 0.7,
-        accessibilityRole: 'button' as const,
-        accessibilityLabel: accessibilityLabel ?? label,
-        accessibilityHint: `Membuka ${label}`,
-      }
+      onPress,
+      activeOpacity: 0.7,
+      accessibilityRole: 'button' as const,
+      accessibilityLabel: accessibilityLabel ?? label,
+      accessibilityHint: `Membuka ${label}`,
+    }
     : {};
 
   return (
@@ -982,16 +1032,16 @@ const styles = StyleSheet.create({
   },
   purpleHeader: {
     backgroundColor: Colors.primary,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 6,
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    elevation: 8,
   },
   decorCircle1: {
     position: 'absolute',
@@ -1041,23 +1091,18 @@ const styles = StyleSheet.create({
   // Profile card
   overlappingCard: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.xl,
+    borderRadius: ClayRadius.card,
     padding: Spacing.xl,
     marginTop: 0,
     marginBottom: Spacing.xl,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
   },
   avatarCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1129,8 +1174,9 @@ const styles = StyleSheet.create({
   // Menu list
   menuList: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     overflow: 'hidden',
+    ...getClayShadow('card', false),
   },
   menuRow: {
     flexDirection: 'row',
@@ -1168,8 +1214,9 @@ const styles = StyleSheet.create({
   // Settings
   settingsList: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     overflow: 'hidden',
+    ...getClayShadow('card', false),
   },
   settingRow: {
     flexDirection: 'row',
@@ -1413,5 +1460,24 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     color: Colors.danger,
     fontWeight: FontWeight.medium,
+  },
+  prefSummaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  prefBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+  },
+  prefBadgeText: {
+    fontSize: 11,
+    fontWeight: FontWeight.semibold,
   },
 });

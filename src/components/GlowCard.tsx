@@ -1,31 +1,32 @@
 /**
  * PARKIN — Smart Campus Parking
- * Component: GlowCard
+ * Component: GlowCard (Soft 3D Claymorphism Card)
  *
- * Kartu dengan efek "Ambient Glow" — bayangan berpijar berwarna
- * di belakang kartu yang aktif. Menggunakan Reanimated untuk
- * animasi glow on mount dan hover (press feedback).
- *
- * Usage:
- *   <GlowCard glowColor="#6366F1" onPress={...}>
- *     <Content />
- *   </GlowCard>
+ * Kartu empuk 3D dengan sudut membulat 24px, bayangan clay berlapis,
+ * squishy jelly press, serta efek lift halus saat hover di Web.
  */
 
+import * as Haptics from 'expo-haptics';
 import React, { useEffect } from 'react';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native';
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSpring,
   Easing,
-  interpolate,
-  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { ClayRadius, getClayShadow, MotionTokens } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
-import { BorderRadius } from '../constants/theme';
 
 interface Props {
   children: React.ReactNode;
@@ -33,83 +34,130 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   innerStyle?: StyleProp<ViewStyle>;
   onPress?: () => void;
-  /** Intensitas glow 0–1. Default 0.18 */
+  /** Intensitas glow 0–1 (dipertahankan untuk kompatibilitas API) */
   glowIntensity?: number;
-  /** Radius glow. Default 20 */
+  /** Radius glow (dipertahankan untuk kompatibilitas API) */
   glowRadius?: number;
   borderRadius?: number;
   disabled?: boolean;
+  haptic?: boolean;
 }
 
 export default function GlowCard({
   children,
-  glowColor = '#6366F1',
+  glowColor = '#6C5CE7',
   style,
   innerStyle,
   onPress,
-  glowIntensity = 0.18,
-  glowRadius = 20,
-  borderRadius = BorderRadius.xl,
+  borderRadius = ClayRadius.card,
   disabled = false,
+  haptic = false,
 }: Props) {
   const colors = useThemeColors();
+  const { isDark } = useTheme();
+  const reducedMotion = useReducedMotion();
+
   const pressed = useSharedValue(0);
-  const mounted = useSharedValue(0);
+  const hovered = useSharedValue(0);
+  const mounted = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
-    mounted.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
-  }, []);
-
-  const tap = Gesture.Tap()
-    .enabled(!disabled && !!onPress)
-    .onBegin(() => {
-      pressed.value = withSpring(1, { damping: 12, stiffness: 300 });
-    })
-    .onFinalize((e, success) => {
-      pressed.value = withSpring(0, { damping: 10, stiffness: 200 });
-      if (success && onPress) runOnJS(onPress)();
+    if (reducedMotion) {
+      mounted.value = 1;
+      return;
+    }
+    mounted.value = withTiming(1, {
+      duration: 450,
+      easing: Easing.out(Easing.cubic),
     });
+  }, [mounted, reducedMotion]);
+
+  const handlePressIn = () => {
+    if (!onPress || disabled || reducedMotion) return;
+    pressed.value = withSpring(1, MotionTokens.springSnappy);
+  };
+
+  const handlePressOut = () => {
+    if (reducedMotion) return;
+    pressed.value = withSpring(0, MotionTokens.springBouncy);
+  };
+
+  const handleHoverIn = () => {
+    if (!onPress || disabled || reducedMotion) return;
+    hovered.value = withSpring(1, MotionTokens.springSnappy);
+  };
+
+  const handleHoverOut = () => {
+    if (reducedMotion) return;
+    hovered.value = withSpring(0, MotionTokens.springFluid);
+  };
+
+  const handlePress = () => {
+    if (!onPress || disabled) return;
+    if (haptic && Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    onPress();
+  };
 
   const containerStyle = useAnimatedStyle(() => {
-    const scale = interpolate(pressed.value, [0, 1], [1, 0.97]);
-    const glowOpacity = interpolate(
-      mounted.value + pressed.value * 0.3,
-      [0, 1.3],
-      [0, glowIntensity]
-    );
+    const scale = 1 - pressed.value * 0.04 + hovered.value * 0.008;
+    const translateY = hovered.value * -2;
+
     return {
-      transform: [{ scale }],
-      shadowOpacity: glowOpacity,
+      transform: [{ scale }, { translateY }],
     };
   });
 
+  const clayShadow = getClayShadow('card', isDark);
+
+  const content = (
+    <View
+      style={[
+        styles.inner,
+        clayShadow,
+        {
+          borderRadius,
+          backgroundColor: colors.surface,
+          shadowColor: glowColor,
+        },
+        innerStyle,
+      ]}
+    >
+      {children}
+    </View>
+  );
+
   return (
-    <GestureDetector gesture={tap}>
-      <Animated.View
-        style={[
-          styles.card,
-          {
-            borderRadius,
-            shadowColor: glowColor,
-            shadowRadius: glowRadius,
-            backgroundColor: colors.surface,
-          },
-          containerStyle,
-          style,
-        ]}
-      >
-        <View style={[styles.inner, { borderRadius }, innerStyle]}>
-          {children}
-        </View>
-      </Animated.View>
-    </GestureDetector>
+    <Animated.View style={[styles.card, { borderRadius }, containerStyle, style]}>
+      {onPress ? (
+        <Pressable
+          onPress={handlePress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onHoverIn={Platform.OS === 'web' ? handleHoverIn : undefined}
+          onHoverOut={Platform.OS === 'web' ? handleHoverOut : undefined}
+          disabled={disabled}
+          accessible={Platform.OS !== 'web'}
+          accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
+          style={styles.pressableFill}
+        >
+          {content}
+        </Pressable>
+      ) : (
+        content
+      )}
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    width: '100%',
+  },
+  pressableFill: {
+    flex: 1,
+    width: '100%',
   },
   inner: {
     overflow: 'hidden',

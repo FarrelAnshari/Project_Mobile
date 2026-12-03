@@ -10,8 +10,10 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle, DimensionValue } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
+  useReducedMotion,
   withRepeat,
   withSequence,
   withTiming,
@@ -20,9 +22,10 @@ import Animated, {
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
 import { BorderRadius, Spacing, Shadow } from '../constants/theme';
+import ShimmerSweep from './ShimmerSweep';
 
 // ============================================================
-// Base Skeleton Box with Pulse Animation
+// Base Skeleton Box with Pulse + Light-Sweep Shimmer Animation
 // ============================================================
 
 export interface SkeletonBoxProps {
@@ -39,24 +42,36 @@ export function SkeletonBox({
   style,
 }: SkeletonBoxProps) {
   const { isDark } = useTheme();
-  const opacity = useSharedValue(0.4);
+  const reducedMotion = useReducedMotion();
+  const opacity = useSharedValue(reducedMotion ? 0.7 : 0.48);
 
   useEffect(() => {
+    if (reducedMotion) {
+      opacity.value = 0.7;
+      return;
+    }
     opacity.value = withRepeat(
       withSequence(
-        withTiming(1, { duration: 850, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.4, { duration: 850, easing: Easing.inOut(Easing.ease) })
+        withTiming(0.92, { duration: 900, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.48, { duration: 900, easing: Easing.inOut(Easing.ease) })
       ),
       -1,
       true
     );
-  }, [opacity]);
+
+    return () => {
+      cancelAnimation(opacity);
+    };
+  }, [opacity, reducedMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
   }));
 
-  const backgroundColor = isDark ? '#26243E' : '#E2E8F0';
+  const backgroundColor = isDark ? '#252B48' : '#E2E8F0';
+  const sheenColor = isDark
+    ? 'rgba(129, 140, 248, 0.14)'
+    : 'rgba(255, 255, 255, 0.55)';
 
   return (
     <Animated.View
@@ -66,11 +81,14 @@ export function SkeletonBox({
           height,
           borderRadius,
           backgroundColor,
+          overflow: 'hidden',
         },
         animatedStyle,
         style,
       ]}
-    />
+    >
+      <ShimmerSweep delayMs={350} durationMs={1150} sheenColor={sheenColor} sheenWidth={44} />
+    </Animated.View>
   );
 }
 
@@ -213,8 +231,6 @@ export function SkeletonParkingCard({ compact = false }: { compact?: boolean }) 
 // ============================================================
 
 export function DashboardSkeleton() {
-  const colors = useThemeColors();
-
   return (
     <View style={styles.dashboardSkeleton}>
       {/* 1. Status Kampus Card Skeleton */}

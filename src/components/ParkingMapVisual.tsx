@@ -15,16 +15,13 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { ParkingArea } from '../models/parking';
 import { getOccupancyPercent } from '../utils/parkingStatus';
 import {
@@ -60,12 +57,6 @@ function getPinColor(percent: number): string {
   if (percent < 50) return Colors.success;
   if (percent < 80) return Colors.warning;
   return Colors.danger;
-}
-
-function getPinBgColor(percent: number): string {
-  if (percent < 50) return Colors.successBg;
-  if (percent < 80) return Colors.warningBg;
-  return Colors.dangerBg;
 }
 
 interface MarkerProps {

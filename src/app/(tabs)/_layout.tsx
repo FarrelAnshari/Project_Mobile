@@ -6,7 +6,7 @@
  * Mobile (<768px):  Glassmorphism Floating Bottom Navigation Bar
  */
 
-import { Tabs, useRouter, useSegments, usePathname } from 'expo-router';
+import { Tabs, useRouter, usePathname } from 'expo-router';
 import {
   Platform,
   StyleSheet,
@@ -17,10 +17,20 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FontWeight, FontSize, BorderRadius, Spacing } from '../../constants/theme';
+import {
+  BorderRadius,
+  ClayRadius,
+  FontWeight,
+  getClayShadow,
+  MotionTokens,
+} from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useUserPreferences } from '../../context/UserPreferencesContext';
+import AnimatedPressable from '../../components/AnimatedPressable';
+import ShimmerSweep from '../../components/ShimmerSweep';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
   withSpring,
@@ -31,7 +41,7 @@ import Animated, {
   Extrapolation,
   runOnJS,
 } from 'react-native-reanimated';
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 
 function triggerHaptic() {
@@ -68,7 +78,10 @@ function PulsingDot({ color }: { color: string }) {
       -1,
       false
     );
-  }, []);
+    return () => {
+      cancelAnimation(pulse);
+    };
+  }, [pulse]);
   const anim = useAnimatedStyle(() => ({
     transform: [{ scale: pulse.value }],
     opacity: interpolate(pulse.value, [1, 1.7], [0.85, 0.15], Extrapolation.CLAMP),
@@ -100,9 +113,14 @@ function AnimatedTabItem({
   const glowPulse      = useSharedValue(1);
 
   useEffect(() => {
-    iconScale.value      = withSpring(focused ? 1.12 : 1,  { damping: 14, stiffness: 320 });
-    labelOpacity.value   = withTiming(focused ? 1 : 0.55,  { duration: 200 });
-    indicatorScale.value = withSpring(focused ? 1 : 0,     { damping: 16, stiffness: 280 });
+    iconScale.value      = focused
+      ? withSequence(
+          withSpring(1.22, MotionTokens.springBouncy),
+          withSpring(1.1, MotionTokens.springFluid)
+        )
+      : withSpring(1, MotionTokens.springFluid);
+    labelOpacity.value   = withTiming(focused ? 1 : 0.65,  { duration: 200 });
+    indicatorScale.value = withSpring(focused ? 1 : 0,     MotionTokens.springBouncy);
     glowOpacity.value    = withTiming(focused ? 1 : 0,     { duration: 250 });
     if (focused && tab.isCenter) {
       glowPulse.value = withRepeat(
@@ -113,7 +131,10 @@ function AnimatedTabItem({
     } else {
       glowPulse.value = withTiming(1, { duration: 300 });
     }
-  }, [focused]);
+    return () => {
+      cancelAnimation(glowPulse);
+    };
+  }, [focused, glowOpacity, glowPulse, iconScale, indicatorScale, labelOpacity, tab.isCenter]);
 
   const handlePress = useCallback(() => {
     pressScale.value = withSequence(
@@ -122,7 +143,7 @@ function AnimatedTabItem({
     );
     runOnJS(triggerHaptic)();
     onPress?.();
-  }, [onPress]);
+  }, [onPress, pressScale]);
 
   const wrapAnim      = useAnimatedStyle(() => ({ transform: [{ scale: pressScale.value }] }));
   const iconAnim      = useAnimatedStyle(() => ({ transform: [{ scale: iconScale.value }] }));
@@ -229,6 +250,8 @@ function CustomTabBar({
 }) {
   const router   = useRouter();
   const pathname = usePathname();
+  const { isDark } = useTheme();
+  const clayDockShadow = getClayShadow('card', isDark);
 
   const currentTab = (() => {
     const seg = pathname.split('/').filter(Boolean).pop() || 'index';
@@ -244,7 +267,8 @@ function CustomTabBar({
     <View
       style={[
         styles.tabBar,
-        { backgroundColor: barBg, borderTopColor: border },
+        clayDockShadow,
+        { backgroundColor: barBg, borderColor: border },
       ]}
     >
       {TABS.map((tab) => (
@@ -268,14 +292,19 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
   const router = useRouter();
   const { colors, isDark, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
+  const { displayName: preferredName } = useUserPreferences();
+  const [hoveredTab, setHoveredTab] = useState<string | null>(null);
 
   const handleNav = (tabName: string) => {
     const target = tabName === 'index' ? '/(tabs)' : `/(tabs)/${tabName}`;
     router.replace(target as any);
   };
 
-  const displayName = user?.name || 'Pengguna PARKIN';
+  const displayName = preferredName || user?.name || 'Pengguna PARKIN';
   const role = user?.email?.includes('dosen') ? 'Dosen' : 'Mahasiswa';
+
+  const brandClayShadow = getClayShadow('button', isDark);
+  const softClayShadow = getClayShadow('soft', isDark);
 
   return (
     <View
@@ -289,7 +318,7 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
     >
       {/* Brand Header */}
       <View style={styles.sidebarHeader}>
-        <View style={[styles.sidebarBrandIcon, { backgroundColor: colors.primary }]}>
+        <View style={[styles.sidebarBrandIcon, brandClayShadow, { backgroundColor: colors.primary }]}>
           <Ionicons name="car-sport" size={24} color="#FFFFFF" />
         </View>
         <View style={styles.sidebarBrandInfo}>
@@ -315,35 +344,52 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
         </Text>
         {TABS.map((tab) => {
           const isActive = currentTab === tab.name;
+          const isHovered = hoveredTab === tab.name && !isActive;
           return (
-            <TouchableOpacity
+            <Pressable
               key={tab.name}
               style={[
                 styles.sidebarNavItem,
                 isActive && [
                   styles.sidebarNavItemActive,
+                  softClayShadow,
                   {
-                    backgroundColor: isDark
-                      ? 'rgba(99, 102, 241, 0.16)'
-                      : 'rgba(99, 102, 241, 0.08)',
-                    borderLeftColor: colors.primary,
+                    backgroundColor: colors.primarySoft,
                   },
                 ],
+                isHovered && {
+                  backgroundColor: isDark
+                    ? 'rgba(123, 110, 246, 0.1)'
+                    : colors.surfaceSoft,
+                  transform: [{ translateX: 3 }],
+                },
               ]}
               onPress={() => handleNav(tab.name)}
-              activeOpacity={0.7}
+              onHoverIn={
+                Platform.OS === 'web' ? () => setHoveredTab(tab.name) : undefined
+              }
+              onHoverOut={
+                Platform.OS === 'web' ? () => setHoveredTab(null) : undefined
+              }
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
             >
               <Ionicons
                 name={isActive ? tab.iconFocused : tab.icon}
                 size={20}
-                color={isActive ? colors.primary : colors.textSecondary}
+                color={
+                  isActive || isHovered ? colors.primary : colors.textSecondary
+                }
               />
               <Text
                 style={[
                   styles.sidebarNavLabel,
-                  { color: isActive ? colors.primary : colors.textSecondary },
+                  {
+                    color:
+                      isActive || isHovered
+                        ? colors.primary
+                        : colors.textSecondary,
+                  },
                   isActive && styles.sidebarNavLabelActive,
                 ]}
               >
@@ -352,46 +398,70 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
               {isActive && (
                 <View style={[styles.activePill, { backgroundColor: colors.primary }]} />
               )}
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </View>
 
       {/* Quick Scan Action */}
       <View style={styles.sidebarActionSection}>
-        <TouchableOpacity
-          style={[styles.sidebarScanBtn, { backgroundColor: colors.primary }]}
+        <AnimatedPressable
+          style={[styles.sidebarScanBtn, brandClayShadow, { backgroundColor: colors.primary }]}
           onPress={() => router.push('/scanner' as any)}
-          activeOpacity={0.85}
+          pressScale={0.95}
+          haptic
+          accessibilityLabel="Pindai Tiket Parkir"
         >
+          <ShimmerSweep delayMs={2500} durationMs={950} />
           <Ionicons name="scan-outline" size={18} color="#FFFFFF" />
           <Text style={styles.sidebarScanBtnText}>Pindai Tiket Parkir</Text>
-        </TouchableOpacity>
+        </AnimatedPressable>
       </View>
 
       {/* Sidebar Footer */}
       <View style={[styles.sidebarFooter, { borderTopColor: colors.border }]}>
-        {/* Theme toggle */}
-        <TouchableOpacity
-          style={[
-            styles.themeToggleBtn,
-            {
-              backgroundColor: isDark ? colors.background : '#F1F5F9',
-              borderColor: colors.border,
-            },
-          ]}
-          onPress={toggleTheme}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={isDark ? 'moon' : 'sunny'}
-            size={16}
-            color={isDark ? '#818CF8' : '#F59E0B'}
-          />
-          <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
-            {isDark ? 'Mode Gelap' : 'Mode Terang'}
-          </Text>
-        </TouchableOpacity>
+        {/* Quick footer actions: Theme toggle + Settings */}
+        <View style={styles.footerQuickRow}>
+          <AnimatedPressable
+            style={[
+              styles.themeToggleBtn,
+              softClayShadow,
+              {
+                backgroundColor: colors.surfaceSoft,
+              },
+            ]}
+            onPress={toggleTheme}
+            pressScale={0.95}
+            accessibilityLabel={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
+          >
+            <Ionicons
+              name={isDark ? 'moon' : 'sunny'}
+              size={15}
+              color={isDark ? '#A78BFA' : '#FB923C'}
+            />
+            <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
+              {isDark ? 'Gelap' : 'Terang'}
+            </Text>
+          </AnimatedPressable>
+
+          <AnimatedPressable
+            style={[
+              styles.settingsShortcutBtn,
+              softClayShadow,
+              {
+                backgroundColor: colors.surfaceSoft,
+              },
+            ]}
+            onPress={() => router.push('/settings' as any)}
+            pressScale={0.95}
+            accessibilityLabel="Buka Pengaturan"
+          >
+            <Ionicons name="settings-outline" size={16} color={colors.primary} />
+            <Text style={[styles.themeToggleText, { color: colors.textPrimary }]}>
+              Pengaturan
+            </Text>
+          </AnimatedPressable>
+        </View>
 
         {/* User info row */}
         <View style={styles.userInfoRow}>
@@ -444,10 +514,9 @@ export default function TabLayout() {
   })();
 
   const activeColor   = colors.primary;
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.42)' : '#94A3B8';
-  // Semi-transparent bar background with blur-like effect
-  const barBg   = isDark ? 'rgba(26, 28, 46, 0.97)' : 'rgba(255, 255, 255, 0.96)';
-  const border  = colors.border;
+  const inactiveColor = isDark ? 'rgba(255,255,255,0.48)' : '#8C95B2';
+  const barBg   = colors.surface;
+  const border  = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.92)';
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -496,9 +565,8 @@ export default function TabLayout() {
 // ─────────────────────────────────────────────────────────────
 // Styles
 // ─────────────────────────────────────────────────────────────
-const BAR_H   = Platform.OS === 'ios' ? 84 : 64;
-// On iOS the bottom bar already includes home indicator space
-const BAR_BOT = Platform.OS === 'ios' ? 0 : 8;
+const BAR_H   = Platform.OS === 'ios' ? 76 : 66;
+const BAR_BOT = Platform.OS === 'ios' ? 16 : 12;
 
 const styles = StyleSheet.create({
   // Root layout — row on desktop, column on mobile
@@ -589,14 +657,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
+    borderRadius: ClayRadius.button,
     gap: 12,
-    marginBottom: 2,
+    marginBottom: 6,
   },
   sidebarNavItemActive: {
-    borderRadius: 12,
+    borderRadius: ClayRadius.button,
   },
   sidebarNavLabel: {
     fontSize: 14,
@@ -619,15 +685,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: ClayRadius.button,
     gap: 8,
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
+    overflow: 'hidden',
+    position: 'relative',
   },
   sidebarScanBtnText: {
     color: '#FFFFFF',
@@ -640,14 +703,27 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     gap: 14,
   },
+  footerQuickRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   themeToggleBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    gap: 8,
+    paddingVertical: 10,
+    borderRadius: 14,
+    gap: 6,
+  },
+  settingsShortcutBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 14,
+    gap: 6,
   },
   themeToggleText: {
     fontSize: 12,
@@ -683,27 +759,19 @@ const styles = StyleSheet.create({
     padding: 6,
   },
 
-  // ─── Mobile Bottom Tab Bar ────────────────────────────────────
+  // ─── Mobile Floating Clay Bottom Dock ─────────────────────────
   tabBar: {
     position:             'absolute',
     bottom:               BAR_BOT,
-    left:                 0,
-    right:                0,
+    left:                 14,
+    right:                14,
     height:               BAR_H,
     flexDirection:        'row',
     alignItems:           'center',
     justifyContent:       'space-around',
-    paddingHorizontal:    0,
-    paddingTop:           0,
-    paddingBottom:        Platform.OS === 'ios' ? 20 : 0,
-    borderTopLeftRadius:  22,
-    borderTopRightRadius: 22,
-    borderTopWidth:       0.5,
-    elevation:            28,
-    shadowColor:          '#000',
-    shadowOffset:         { width: 0, height: -4 },
-    shadowOpacity:        0.22,
-    shadowRadius:         20,
+    paddingHorizontal:    8,
+    paddingVertical:      6,
+    borderRadius:         28,
   },
   tabSlot: {
     flex:            1,

@@ -103,11 +103,14 @@ function playShortBeepSound() {
         gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        osc.onended = () => {
+          ctx.close().catch(() => {});
+        };
         osc.start();
         osc.stop(ctx.currentTime + 0.16);
       }
     }
-  } catch (_) {
+  } catch {
     // Abaikan jika browser membatasi autoplay
   }
 }
@@ -117,7 +120,7 @@ async function triggerSuccessFeedback() {
   try {
     // Haptic (iOS & Android via expo-haptics)
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  } catch (_) {
+  } catch {
     // Fallback to Vibration API jika haptic tidak tersedia
     Vibration.vibrate([0, 80, 60, 80]);
   }

@@ -18,6 +18,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // Keys yang digunakan di AsyncStorage
 export const STORAGE_KEYS = {
   USER_PROFILE: 'parkin_user_profile',
+  USER_PREFERENCES: 'parkin_user_preferences',
+  LIFECYCLE_SNAPSHOT: 'parkin_lifecycle_snapshot',
   NOTIFICATION_SETTINGS: 'parkin_notification_settings',
   LAST_SELECTED_PARKING: 'parkin_last_selected_parking',
   PARKING_HISTORY: 'parkin_parking_history',
@@ -34,7 +36,7 @@ export async function saveData<T>(key: string, value: T): Promise<void> {
   try {
     const json = JSON.stringify(value);
     await AsyncStorage.setItem(key, json);
-  } catch (e) {
+  } catch {
     console.warn('[AsyncStorage] Gagal menyimpan key:', key);
   }
 }
@@ -47,7 +49,7 @@ export async function getData<T>(key: string): Promise<T | null> {
     const json = await AsyncStorage.getItem(key);
     if (json == null) return null;
     return JSON.parse(json) as T;
-  } catch (e) {
+  } catch {
     console.warn('[AsyncStorage] Gagal membaca key:', key);
     return null;
   }
@@ -59,7 +61,7 @@ export async function getData<T>(key: string): Promise<T | null> {
 export async function removeData(key: string): Promise<void> {
   try {
     await AsyncStorage.removeItem(key);
-  } catch (e) {
+  } catch {
     console.warn('[AsyncStorage] Gagal menghapus key:', key);
   }
 }
@@ -70,7 +72,7 @@ export async function removeData(key: string): Promise<void> {
 export async function setString(key: string, value: string): Promise<void> {
   try {
     await AsyncStorage.setItem(key, value);
-  } catch (e) {
+  } catch {
     console.warn('[AsyncStorage] Gagal menyimpan string key:', key);
   }
 }
@@ -81,7 +83,7 @@ export async function setString(key: string, value: string): Promise<void> {
 export async function getString(key: string): Promise<string | null> {
   try {
     return await AsyncStorage.getItem(key);
-  } catch (e) {
+  } catch {
     console.warn('[AsyncStorage] Gagal membaca string key:', key);
     return null;
   }

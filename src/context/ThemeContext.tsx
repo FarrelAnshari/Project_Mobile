@@ -30,7 +30,6 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemColorScheme = useColorScheme();
   const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
-  const [isReady, setIsReady] = useState(false);
 
   // Load saved theme preference on start
   useEffect(() => {
@@ -43,8 +42,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (e) {
         console.warn('[ThemeContext] Gagal memuat tema:', e);
-      } finally {
-        if (isMounted) setIsReady(true);
       }
     })();
     return () => {

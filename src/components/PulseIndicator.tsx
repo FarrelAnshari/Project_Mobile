@@ -9,8 +9,10 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
+  useReducedMotion,
   withRepeat,
   withSequence,
   withTiming,
@@ -22,11 +24,17 @@ interface Props {
   size?: number;
 }
 
-export default function PulseIndicator({ color = '#34D399', size = 8 }: Props) {
+function PulseIndicator({ color = '#34D399', size = 8 }: Props) {
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
 
   useEffect(() => {
+    if (reducedMotion) {
+      scale.value = 1;
+      opacity.value = 0.6;
+      return;
+    }
     scale.value = withRepeat(
       withSequence(
         withTiming(1.8, { duration: 700, easing: Easing.out(Easing.ease) }),
@@ -43,7 +51,12 @@ export default function PulseIndicator({ color = '#34D399', size = 8 }: Props) {
       -1,
       false
     );
-  }, []);
+
+    return () => {
+      cancelAnimation(scale);
+      cancelAnimation(opacity);
+    };
+  }, [opacity, scale, reducedMotion]);
 
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -91,3 +104,5 @@ const styles = StyleSheet.create({
   },
   dot: {},
 });
+
+export default React.memo(PulseIndicator);

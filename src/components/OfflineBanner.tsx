@@ -20,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { BorderRadius, Colors, FontSize, FontWeight, Shadow, Spacing } from '../constants/theme';
+import { BorderRadius, Colors, FontSize, FontWeight, Shadow } from '../constants/theme';
 
 export default function OfflineBanner() {
   const { isOffline, wasOffline, clearWasOffline } = useOnlineStatus();
@@ -65,7 +65,7 @@ export default function OfflineBanner() {
         }
       });
     }
-  }, [isOffline, wasOffline, clearWasOffline]);
+  }, [isOffline, wasOffline, clearWasOffline, opacity, translateY]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],

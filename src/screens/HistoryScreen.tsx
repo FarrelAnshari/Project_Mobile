@@ -20,14 +20,17 @@ import StatusBadge from '../components/StatusBadge';
 import OccupancyChart from '../components/OccupancyChart';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
 import AnimatedPressable from '../components/AnimatedPressable';
+import AnimatedSegmentedControl from '../components/AnimatedSegmentedControl';
 import AnimatedOccupancyBar from '../components/AnimatedOccupancyBar';
+import { ClayFloatingShapes, ClayIconBadge } from '../components/clay';
 import {
+  BorderRadius,
+  ClayRadius,
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
-  BorderRadius,
-  Shadow,
+  getClayShadow,
+  Spacing,
 } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
@@ -36,7 +39,7 @@ import { useResponsive } from '../utils/responsive';
 type FilterType = 'hari' | 'minggu';
 
 export default function HistoryScreen() {
-  const { horizontalPadding, isWide, cardWidth } = useResponsive();
+  const { horizontalPadding } = useResponsive();
   const colors = useThemeColors();
   const { isDark } = useTheme();
   const [filter, setFilter] = useState<FilterType>('hari');
@@ -45,8 +48,9 @@ export default function HistoryScreen() {
   return (
     <AnimatedPageTransition style={{ flex: 1 }}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* PURPLE HEADER SECTION */}
-      <View style={[styles.purpleHeader, { backgroundColor: isDark ? colors.surface : colors.primary }]}>
+      {/* SOFT CLAY HEADER SECTION */}
+      <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
+        <ClayFloatingShapes variant="header" />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
         <SafeAreaView>
@@ -67,40 +71,15 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Filter tabs (Overlapping) */}
-        <View style={[styles.overlappingTabs, { backgroundColor: isDark ? colors.surface : '#EDE9FE' }]} accessibilityRole="tablist">
-          {[
-            { id: 'hari' as FilterType, label: 'Per Hari', icon: 'calendar-outline' as const },
-            { id: 'minggu' as FilterType, label: 'Per Minggu', icon: 'calendar-number-outline' as const },
-          ].map((f) => (
-            <AnimatedPressable
-              key={f.id}
-              pressScale={0.95}
-              style={[
-                styles.filterTab,
-                filter === f.id && [styles.filterTabActive, { backgroundColor: colors.primary }],
-              ]}
-              onPress={() => setFilter(f.id)}
-              accessibilityRole="button"
-              accessibilityLabel={f.label}
-              accessibilityState={{ selected: filter === f.id }}
-            >
-              <Ionicons 
-                name={f.icon} 
-                size={16} 
-                color={filter === f.id ? Colors.white : colors.textSecondary} 
-              />
-              <Text
-                style={[
-                  styles.filterTabText,
-                  { color: filter === f.id ? Colors.white : colors.textSecondary },
-                  filter === f.id && styles.filterTabTextActive,
-                ]}
-              >
-                {f.label}
-              </Text>
-            </AnimatedPressable>
-          ))}
-        </View>
+        <AnimatedSegmentedControl<FilterType>
+          value={filter}
+          onChange={setFilter}
+          style={{ marginTop: -24, marginBottom: Spacing.lg }}
+          options={[
+            { value: 'hari', label: 'Per Hari', icon: 'calendar-outline' },
+            { value: 'minggu', label: 'Per Minggu', icon: 'calendar-number-outline' },
+          ]}
+        />
 
         {filter === 'hari' ? (
           <>
@@ -172,9 +151,15 @@ export default function HistoryScreen() {
               <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
                 Kepadatan Per Jam — {selectedDay.label}
               </Text>
-              <View style={[{ backgroundColor: colors.surface, borderRadius: BorderRadius.xl, padding: Spacing.md, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }, Shadow.sm]}>
+              <View
+                style={[
+                  styles.chartCard,
+                  getClayShadow('card', isDark),
+                  { backgroundColor: colors.surface },
+                ]}
+              >
                 <OccupancyChart
-                  data={selectedDay.points.map((p, idx) => ({
+                  data={selectedDay.points.map((p) => ({
                     label: p.time,
                     value: p.occupancy,
                     highlight: p.occupancy === Math.max(...selectedDay.points.map(x => x.occupancy)),
@@ -190,7 +175,13 @@ export default function HistoryScreen() {
               <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
                 Rincian Per Jam
               </Text>
-              <View style={[styles.historyTable, Shadow.sm, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
+              <View
+                style={[
+                  styles.historyTable,
+                  getClayShadow('card', isDark),
+                  { backgroundColor: colors.surface },
+                ]}
+              >
                 {selectedDay.points.map((point, index) => {
                   const status = getStatusFromOccupancy(point.occupancy);
                   const color = getOccupancyBarColor(point.occupancy);
@@ -219,9 +210,15 @@ export default function HistoryScreen() {
             </View>
 
             {/* Insight */}
-            <View style={[styles.insightBox, Shadow.sm, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
+            <View
+              style={[
+                styles.insightBox,
+                getClayShadow('card', isDark),
+                { backgroundColor: colors.surface },
+              ]}
+            >
               <View style={styles.insightHeader}>
-                <Ionicons name="bulb-outline" size={18} color={colors.primary} />
+                <ClayIconBadge icon="bulb-outline" tone="lavender" size={32} iconSize={16} />
                 <Text style={[styles.insightTitle, { color: colors.primary }]}>Insight</Text>
               </View>
               <Text style={[styles.insightText, { color: colors.textSecondary }]}>
@@ -243,7 +240,13 @@ export default function HistoryScreen() {
               <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
                 Rata-Rata Kepadatan Per Hari
               </Text>
-              <View style={[styles.weeklyChart, Shadow.sm, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
+              <View
+                style={[
+                  styles.weeklyChart,
+                  getClayShadow('card', isDark),
+                  { backgroundColor: colors.surface },
+                ]}
+              >
                 {weeklyData.map((day, index) => {
                   const color = getOccupancyBarColor(day.avgOccupancy);
                   const barHeight = (day.avgOccupancy / 100) * 100;
@@ -276,7 +279,7 @@ export default function HistoryScreen() {
             </View>
 
             {/* Weekly insight */}
-            <View style={[styles.insightBox, Shadow.sm, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : colors.borderLight, borderWidth: isDark ? 1 : 0 }]}>
+            <View style={[styles.insightBox, getClayShadow('card', isDark), { backgroundColor: colors.surface }]}>
               <View style={styles.insightHeader}>
                 <Ionicons name="bulb-outline" size={18} color={colors.primary} />
                 <Text style={[styles.insightTitle, { color: colors.primary }]}>Insight Mingguan</Text>
@@ -326,17 +329,13 @@ function SummaryCard({
     <View
       style={[
         styles.summaryCard,
-        Shadow.sm,
-        {
-          backgroundColor: colors.surface,
-          borderColor: isDark ? colors.border : colors.borderLight,
-          borderWidth: isDark ? 1 : 0,
-        },
+        getClayShadow('card', isDark),
+        { backgroundColor: colors.surface },
       ]}
       accessible={true}
       accessibilityLabel={`${label}: ${value}. ${sub}`}
     >
-      <View style={[styles.summaryIconBox, { backgroundColor: iconColor + '15' }]}>
+      <View style={[styles.summaryIconBox, { backgroundColor: iconColor + '20' }]}>
         <Ionicons name={icon} size={18} color={iconColor} />
       </View>
       <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>{value}</Text>
@@ -353,16 +352,16 @@ const styles = StyleSheet.create({
   },
   purpleHeader: {
     backgroundColor: Colors.primary,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: Colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 6,
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    elevation: 8,
   },
   decorCircle1: {
     position: 'absolute',
@@ -483,11 +482,9 @@ const styles = StyleSheet.create({
   summaryCard: {
     flex: 1,
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.sm,
+    borderRadius: ClayRadius.card,
+    padding: Spacing.md,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   summaryIconBox: {
     width: 32,
@@ -523,9 +520,13 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: Spacing.md,
   },
+  chartCard: {
+    borderRadius: ClayRadius.card,
+    padding: Spacing.md,
+  },
   historyTable: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     overflow: 'hidden',
   },
   historyRow: {
@@ -565,11 +566,9 @@ const styles = StyleSheet.create({
   },
   insightBox: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     padding: Spacing.lg,
     marginBottom: Spacing.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   insightHeader: {
     flexDirection: 'row',
@@ -596,7 +595,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
+    borderRadius: ClayRadius.card,
     padding: Spacing.md,
     height: 180,
     gap: Spacing.xs,

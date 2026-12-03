@@ -3,7 +3,7 @@
  * Returns a flat colors object compatible with old themed components.
  */
 
-import { Colors, ThemeColor } from '@/constants/theme';
+import { Colors } from '@/constants/theme';
 
 // A flat color map compatible with legacy themed components
 const themeColors: Record<string, string> = {

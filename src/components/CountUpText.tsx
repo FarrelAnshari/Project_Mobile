@@ -31,12 +31,13 @@ export default function CountUpText({
   decimals = 0,
 }: Props) {
   const [displayValue, setDisplayValue] = useState(0);
+  const currentValueRef = useRef(0);
   const startTimeRef = useRef<number | null>(null);
   const startValueRef = useRef(0);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    startValueRef.current = displayValue;
+    startValueRef.current = currentValueRef.current;
     startTimeRef.current = null;
 
     const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -50,6 +51,7 @@ export default function CountUpText({
       const easedProgress = easeOut(progress);
       const current = startValueRef.current + (value - startValueRef.current) * easedProgress;
 
+      currentValueRef.current = current;
       setDisplayValue(current);
 
       if (progress < 1) {

@@ -32,7 +32,7 @@ export default function StatusBadge({ status, size = 'md' }: Props) {
     <View
       style={[
         styles.badge,
-        { backgroundColor: bgColor, borderColor: color },
+        { backgroundColor: bgColor, borderColor: color + '48' },
         isSmall && styles.badgeSm,
         isLarge && styles.badgeLg,
       ]}
@@ -67,11 +67,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 5,
     borderRadius: BorderRadius.full,
-    borderWidth: 1,
-    gap: 4,
+    borderWidth: 1.5,
+    gap: 5,
   },
   badgeSm: {
     paddingHorizontal: 6,

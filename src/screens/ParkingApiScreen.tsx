@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_CONFIG } from '../config/api';
+import { ClayRadius, getClayShadow } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { parkingAreas as localParkingAreas } from '../data/parkingData';
@@ -1317,11 +1318,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   addTodoBox: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
+    borderRadius: ClayRadius.card,
+    padding: 16,
+    borderWidth: 1.5,
     gap: 10,
     marginBottom: 4,
+    ...getClayShadow('card', false),
   },
   inputRow: {
     flexDirection: 'row',
@@ -1329,19 +1331,20 @@ const styles = StyleSheet.create({
   },
   inputField: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderWidth: 1.5,
+    borderRadius: ClayRadius.input,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     fontSize: 13,
   },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: 10,
+    paddingHorizontal: 18,
+    borderRadius: ClayRadius.button,
     gap: 4,
+    ...getClayShadow('button', false),
   },
   addBtnTxt: {
     fontSize: 13,
@@ -1351,11 +1354,12 @@ const styles = StyleSheet.create({
   todoCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
-    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1.5,
     gap: 12,
+    ...getClayShadow('soft', false),
   },
   checkboxBtn: {
     width: 28,
@@ -1429,11 +1433,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   areaCard: {
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
+    borderRadius: ClayRadius.card,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1.5,
     gap: 10,
+    ...getClayShadow('card', false),
   },
   areaCardHeader: {
     flexDirection: 'row',
@@ -1524,10 +1529,11 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 440,
-    borderRadius: 18,
-    padding: 20,
-    borderWidth: 1,
+    borderRadius: ClayRadius.card,
+    padding: 22,
+    borderWidth: 1.5,
     gap: 12,
+    ...getClayShadow('card', false),
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1607,9 +1613,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingVertical: 12,
+    borderRadius: ClayRadius.button,
     gap: 6,
+    ...getClayShadow('button', false),
   },
   confirmBtnTxt: {
     fontSize: 12,

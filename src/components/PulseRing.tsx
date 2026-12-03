@@ -14,8 +14,10 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
+  useReducedMotion,
   withTiming,
   withDelay,
   withRepeat,
@@ -42,36 +44,45 @@ function Ring({
   delay: number;
   duration: number;
 }) {
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(0.4);
   const opacity = useSharedValue(0);
 
   useEffect(() => {
-    const animate = () => {
-      scale.value = withDelay(
-        delay,
-        withRepeat(
-          withSequence(
-            withTiming(0.4, { duration: 0 }),
-            withTiming(1, { duration, easing: Easing.out(Easing.cubic) })
-          ),
-          -1,
-          false
-        )
-      );
-      opacity.value = withDelay(
-        delay,
-        withRepeat(
-          withSequence(
-            withTiming(0.7, { duration: duration * 0.2, easing: Easing.out(Easing.cubic) }),
-            withTiming(0, { duration: duration * 0.8, easing: Easing.out(Easing.cubic) })
-          ),
-          -1,
-          false
-        )
-      );
+    if (reducedMotion) {
+      scale.value = 0.85;
+      opacity.value = 0.25;
+      return;
+    }
+
+    scale.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(0.4, { duration: 0 }),
+          withTiming(1, { duration, easing: Easing.out(Easing.cubic) })
+        ),
+        -1,
+        false
+      )
+    );
+    opacity.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(0.7, { duration: duration * 0.2, easing: Easing.out(Easing.cubic) }),
+          withTiming(0, { duration: duration * 0.8, easing: Easing.out(Easing.cubic) })
+        ),
+        -1,
+        false
+      )
+    );
+
+    return () => {
+      cancelAnimation(scale);
+      cancelAnimation(opacity);
     };
-    animate();
-  }, [delay, duration]);
+  }, [delay, duration, opacity, scale, reducedMotion]);
 
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],

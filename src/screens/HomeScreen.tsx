@@ -16,49 +16,73 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   RefreshControl,
   SafeAreaView,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  Extrapolation,
+  FadeInDown,
+  FadeInUp,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 // Components
+import AnimatedPressable from '../components/AnimatedPressable';
+import AnimatedVehicleToggle, { VehicleType } from '../components/AnimatedVehicleToggle';
+import CircularGauge from '../components/CircularGauge';
+import CountUpText from '../components/CountUpText';
+import ErrorState from '../components/ErrorState';
+import GlowCard from '../components/GlowCard';
 import NotificationCard from '../components/NotificationCard';
 import ParkingCard from '../components/ParkingCard';
 import ParkingPinWidget from '../components/ParkingPinWidget';
 import PulseIndicator from '../components/PulseIndicator';
 import RecommendationCard from '../components/RecommendationCard';
+import ShimmerSweep from '../components/ShimmerSweep';
 import { DashboardSkeleton } from '../components/Skeleton';
-import ErrorState from '../components/ErrorState';
-import CircularGauge from '../components/CircularGauge';
-import GlowCard from '../components/GlowCard';
 import StaggerList from '../components/StaggerList';
-import AnimatedVehicleToggle, { VehicleType } from '../components/AnimatedVehicleToggle';
-import AnimatedPressable from '../components/AnimatedPressable';
-import CountUpText from '../components/CountUpText';
+import {
+  ClayCard,
+  ClayFloatingShapes,
+  ClayIconBadge,
+  ClayProgressBar,
+} from '../components/clay';
 
 // Utils / Hooks / Data
 import {
   BorderRadius,
+  ClayRadius,
   Colors,
   FontSize,
   FontWeight,
+  getClayShadow,
   Spacing,
 } from '../constants/theme';
+import { useAppLifecycle } from '../context/AppLifecycleContext';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
-import { useThemeColors } from '../hooks/useThemeColors';
+import { useUserPreferences } from '../context/UserPreferencesContext';
+import { getCampusStats } from '../data/parkingData';
 import { useFetch } from '../hooks/useFetch';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { getCampusStats } from '../data/parkingData';
+import { useThemeColors } from '../hooks/useThemeColors';
 import { ParkingArea } from '../models/parking';
 import {
   getDemoParkingAreas,
@@ -79,13 +103,13 @@ function getGreeting(): string {
   return 'Selamat Malam';
 }
 
-/** Mini stat bento item */
-function StatBentoItem({
+/** Mini stat bento item (Soft 3D Clay KPI Card) */
+const StatBentoItem = React.memo(function StatBentoItem({
   label,
   value,
   suffix,
   icon,
-  color,
+  tone,
   glowColor,
   onPress,
 }: {
@@ -93,7 +117,7 @@ function StatBentoItem({
   value: number;
   suffix?: string;
   icon: keyof typeof import('@expo/vector-icons').Ionicons.glyphMap;
-  color: string;
+  tone: 'lavender' | 'mint' | 'peach';
   glowColor: string;
   onPress?: () => void;
 }) {
@@ -105,10 +129,9 @@ function StatBentoItem({
       style={styles.statBentoCard}
       innerStyle={[styles.statBentoInner, { backgroundColor: colors.surface }]}
       onPress={onPress}
+      haptic
     >
-      <View style={[styles.statBentoIcon, { backgroundColor: glowColor + '22' }]}>
-        <Ionicons name={icon} size={18} color={color} />
-      </View>
+      <ClayIconBadge icon={icon} tone={tone} size={34} iconSize={17} />
       <CountUpText
         value={value}
         suffix={suffix}
@@ -118,16 +141,75 @@ function StatBentoItem({
       <Text style={[styles.statBentoLabel, { color: colors.textSecondary }]}>{label}</Text>
     </GlowCard>
   );
-}
+});
 
 export default function HomeScreen() {
   const { isWide, cardWidth, horizontalPadding } = useResponsive();
   const { user } = useAuth();
+  const { displayName, defaultVehicle, favoriteParkingName } = useUserPreferences();
+  const { resumeCounter } = useAppLifecycle();
   const router = useRouter();
   const colors = useThemeColors();
   const { isDark } = useTheme();
   const { unreadCount, notificationHistory } = useNotifications();
   const { isOffline } = useOnlineStatus();
+  const reducedMotion = useReducedMotion();
+
+  const scrollY = useSharedValue(0);
+  const orbDrift = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      orbDrift.value = 0;
+      return;
+    }
+    orbDrift.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 4200, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 4200, easing: Easing.inOut(Easing.sin) })
+      ),
+      -1,
+      false
+    );
+
+    return () => {
+      cancelAnimation(orbDrift);
+    };
+  }, [orbDrift, reducedMotion]);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const orb1AnimStyle = useAnimatedStyle(() => {
+    const parallax = interpolate(scrollY.value, [0, 140], [0, -18], Extrapolation.CLAMP);
+    return {
+      transform: [
+        { translateY: parallax + orbDrift.value * 8 },
+        { translateX: orbDrift.value * -6 },
+      ],
+    };
+  });
+
+  const orb2AnimStyle = useAnimatedStyle(() => {
+    const parallax = interpolate(scrollY.value, [0, 140], [0, -12], Extrapolation.CLAMP);
+    return {
+      transform: [
+        { translateY: parallax - orbDrift.value * 6 },
+        { translateX: orbDrift.value * 8 },
+      ],
+    };
+  });
+
+  const greetingAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY: interpolate(scrollY.value, [0, 120], [0, -8], Extrapolation.CLAMP),
+      },
+    ],
+  }));
 
   const [lastRefreshed, setLastRefreshed] = useState('Memuat...');
   const [dismissedAlerts, setDismissedAlerts] = useState<string[]>([]);
@@ -146,8 +228,18 @@ export default function HomeScreen() {
     onError: () => setLastRefreshed('Gagal update'),
   });
 
-  const areas = fetchedAreas ?? [];
-  const firstName = user?.name?.split(' ')[0] ?? 'Mahasiswa';
+  const refetchRef = useRef(refetch);
+  refetchRef.current = refetch;
+
+  useEffect(() => {
+    if (resumeCounter > 0) {
+      refetchRef.current(true);
+    }
+  }, [resumeCounter]);
+
+  const areas = useMemo(() => fetchedAreas ?? [], [fetchedAreas]);
+  const firstName =
+    displayName?.split(' ')[0] || user?.name?.split(' ')[0] || 'Mahasiswa';
 
   const handleLoadDemoData = () => {
     const demoData = getDemoParkingAreas();
@@ -155,20 +247,25 @@ export default function HomeScreen() {
     setLastRefreshed('Demo API');
   };
 
-  const stats = getCampusStats(areas);
-  const recommendations = getRecommendations(areas, 1);
-  const alertAreas = areas.filter(
-    (a) =>
-      needsAlert(
-        typeof a.occupancy === 'number'
-          ? a.occupancy
-          : getOccupancyPercent(a.occupied, a.capacity)
-      ) && !dismissedAlerts.includes(a.id)
+  const stats = useMemo(() => getCampusStats(areas), [areas]);
+  const recommendations = useMemo(() => getRecommendations(areas, 1), [areas]);
+  const alertAreas = useMemo(
+    () =>
+      areas.filter(
+        (a) =>
+          needsAlert(
+            typeof a.occupancy === 'number'
+              ? a.occupancy
+              : getOccupancyPercent(a.occupied, a.capacity)
+          ) && !dismissedAlerts.includes(a.id)
+      ),
+    [areas, dismissedAlerts]
   );
   const bestAlternative = recommendations[0]?.area;
 
   const navigateToParking = () => router.push('/(tabs)/parking' as any);
   const navigateToProfile = () => router.push('/(tabs)/profile' as any);
+  const navigateToSettings = () => router.push('/settings' as any);
   const navigateToScanner = () => router.push('/scanner' as any);
   const navigateToPrediction = () => router.push('/(tabs)/prediction' as any);
   const navigateToNotifications = () => router.push('/notifications' as any);
@@ -183,25 +280,28 @@ export default function HomeScreen() {
     stats.occupancyPercent < 50
       ? '#22C55E'
       : stats.occupancyPercent < 70
-      ? '#F59E0B'
-      : stats.occupancyPercent < 85
-      ? '#F97316'
-      : '#EF4444';
+        ? '#F59E0B'
+        : stats.occupancyPercent < 85
+          ? '#F97316'
+          : '#EF4444';
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" />
 
-      {/* ── GRADIENT HEADER ── */}
+      {/* ── SOFT CLAY HERO HEADER ── */}
       <Animated.View
-        entering={FadeInDown.duration(600).springify()}
-        style={[styles.gradientHeader, isDark && { backgroundColor: '#1E1B4B' }]}
+        entering={FadeInDown.duration(550).springify()}
+        style={[
+          styles.gradientHeader,
+          { backgroundColor: isDark ? '#24224A' : '#6C5CE7' },
+        ]}
       >
         <View style={[styles.gradientOverlay1, isDark && { backgroundColor: '#312E81', opacity: 0.4 }]} />
         <View style={[styles.gradientOverlay2, isDark && { backgroundColor: '#2E1065', opacity: 0.3 }]} />
-        <View style={styles.decorCircle1} />
-        <View style={styles.decorCircle2} />
-        <View style={styles.decorCircle3} />
+        <ClayFloatingShapes variant="header" />
+        <Animated.View style={[styles.decorCircle1, orb1AnimStyle]} />
+        <Animated.View style={[styles.decorCircle2, orb2AnimStyle]} />
 
         <SafeAreaView>
           <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
@@ -245,6 +345,14 @@ export default function HomeScreen() {
                   <Ionicons name="qr-code-outline" size={19} color={Colors.white} />
                 </AnimatedPressable>
                 <AnimatedPressable
+                  onPress={navigateToSettings}
+                  style={styles.headerIconBtn}
+                  accessibilityLabel="Pengaturan aplikasi"
+                  pressScale={0.88}
+                >
+                  <Ionicons name="settings-outline" size={19} color={Colors.white} />
+                </AnimatedPressable>
+                <AnimatedPressable
                   onPress={navigateToProfile}
                   style={styles.headerIconBtn}
                   accessibilityLabel="Profil pengguna"
@@ -255,7 +363,7 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            <View style={styles.greetingRow}>
+            <Animated.View style={[styles.greetingRow, greetingAnimStyle]}>
               <View style={styles.greetingTextContainer}>
                 <Text style={styles.greetingLabel}>{getGreeting()},</Text>
                 <Text style={styles.greetingText}>{firstName} 👋</Text>
@@ -264,18 +372,47 @@ export default function HomeScreen() {
                 <PulseIndicator color="#34D399" size={7} />
                 <Text style={styles.headerBadgeText}>Real-Time</Text>
               </View>
+            </Animated.View>
+
+            <View style={styles.prefChipRow}>
+              <AnimatedPressable
+                onPress={navigateToSettings}
+                style={styles.prefChip}
+                accessibilityLabel="Preferensi kendaraan default"
+                pressScale={0.95}
+              >
+                <Ionicons
+                  name={defaultVehicle === 'mobil' ? 'car-outline' : 'bicycle-outline'}
+                  size={13}
+                  color={Colors.white}
+                />
+                <Text style={styles.prefChipText}>
+                  {defaultVehicle === 'mobil' ? 'Mobil' : 'Motor'}
+                </Text>
+              </AnimatedPressable>
+              <AnimatedPressable
+                onPress={navigateToSettings}
+                style={styles.prefChip}
+                accessibilityLabel="Area parkir favorit"
+                pressScale={0.95}
+              >
+                <Ionicons name="star" size={12} color="#FBBF24" />
+                <Text style={styles.prefChipText}>Favorit: {favoriteParkingName}</Text>
+              </AnimatedPressable>
             </View>
           </View>
         </SafeAreaView>
       </Animated.View>
 
       {/* ── SCROLLABLE CONTENT ── */}
-      <ScrollView
+      <Animated.ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
           { paddingHorizontal: horizontalPadding },
         ]}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -376,7 +513,7 @@ export default function HomeScreen() {
                   />
                 </View>
 
-                {/* Available slots */}
+                {/* Available slots + Clay Progress Bar */}
                 <View style={styles.availableRow}>
                   <Text style={[styles.availableNum, { color: colors.textPrimary }]}>
                     {stats.totalAvailable}
@@ -385,6 +522,11 @@ export default function HomeScreen() {
                     {' '}slot tersedia
                   </Text>
                 </View>
+                <ClayProgressBar
+                  percent={stats.occupancyPercent}
+                  height={8}
+                  style={{ marginTop: 10 }}
+                />
               </GlowCard>
 
               {/* Mini stats kolom kanan */}
@@ -393,7 +535,7 @@ export default function HomeScreen() {
                   label="Total Slot"
                   value={stats.totalCapacity}
                   icon="grid-outline"
-                  color={colors.primary}
+                  tone="lavender"
                   glowColor={colors.primary}
                   onPress={navigateToParking}
                 />
@@ -402,8 +544,8 @@ export default function HomeScreen() {
                   value={areas.length}
                   suffix=" area"
                   icon="location-outline"
-                  color="#22C55E"
-                  glowColor="#22C55E"
+                  tone="mint"
+                  glowColor={colors.mint}
                   onPress={navigateToParking}
                 />
                 <StatBentoItem
@@ -411,8 +553,8 @@ export default function HomeScreen() {
                   value={stats.occupancyPercent > 70 ? stats.occupancyPercent - 10 : stats.occupancyPercent + 5}
                   suffix="%"
                   icon="trending-up-outline"
-                  color="#F59E0B"
-                  glowColor="#F59E0B"
+                  tone="peach"
+                  glowColor={colors.peach}
                   onPress={navigateToPrediction}
                 />
               </View>
@@ -420,35 +562,19 @@ export default function HomeScreen() {
 
             {/* ── QUICK ACTION: SCAN QR TIKET PARKIR ── */}
             <View style={styles.section}>
-              <GlowCard
-                glowColor="#6366F1"
-                glowIntensity={0.22}
-                glowRadius={22}
+              <ClayCard
+                index={1}
                 onPress={navigateToScanner}
+                padding={14}
                 style={{ width: '100%' }}
-                innerStyle={{
-                  backgroundColor: colors.surface,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 20,
-                  gap: 12,
-                }}
+                innerStyle={styles.quickActionRow}
               >
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 14,
-                    backgroundColor: '#6366F11A',
-                    borderWidth: 1,
-                    borderColor: '#6366F140',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="scan-outline" size={24} color="#6366F1" />
-                </View>
+                <ShimmerSweep
+                  delayMs={2200}
+                  durationMs={950}
+                  sheenColor={isDark ? 'rgba(123, 110, 246, 0.16)' : 'rgba(108, 92, 231, 0.1)'}
+                />
+                <ClayIconBadge icon="scan-outline" tone="primary" size={46} iconSize={23} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
                     Scan QR Tiket Parkir
@@ -458,49 +584,27 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 <View
-                  style={{
-                    backgroundColor: '#6366F1',
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 10,
-                  }}
+                  style={[
+                    styles.quickActionPill,
+                    getClayShadow('button', isDark),
+                    { backgroundColor: colors.primary },
+                  ]}
                 >
                   <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Pindai</Text>
                 </View>
-              </GlowCard>
+              </ClayCard>
             </View>
 
             {/* ── QUICK ACTION: OPERASIONAL PARKIR ── */}
             <View style={styles.section}>
-              <GlowCard
-                glowColor="#6366F1"
-                glowIntensity={0.18}
-                glowRadius={20}
+              <ClayCard
+                index={2}
                 onPress={() => router.push('/parking-api' as any)}
+                padding={14}
                 style={{ width: '100%' }}
-                innerStyle={{
-                  backgroundColor: colors.surface,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 20,
-                  gap: 12,
-                }}
+                innerStyle={styles.quickActionRow}
               >
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 14,
-                    backgroundColor: '#6366F11A',
-                    borderWidth: 1,
-                    borderColor: '#6366F140',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="cloud-download-outline" size={24} color="#6366F1" />
-                </View>
+                <ClayIconBadge icon="cloud-download-outline" tone="sky" size={46} iconSize={23} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
                     Async API Parkir
@@ -510,49 +614,27 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 <View
-                  style={{
-                    backgroundColor: '#6366F1',
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 10,
-                  }}
+                  style={[
+                    styles.quickActionPill,
+                    getClayShadow('soft', isDark),
+                    { backgroundColor: colors.primarySoft },
+                  ]}
                 >
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Buka</Text>
+                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>Buka</Text>
                 </View>
-              </GlowCard>
+              </ClayCard>
             </View>
 
             {/* ── QUICK ACTION: PETA & LOKASI GPS ── */}
             <View style={styles.section}>
-              <GlowCard
-                glowColor="#6366F1"
-                glowIntensity={0.18}
-                glowRadius={20}
+              <ClayCard
+                index={3}
                 onPress={() => router.push('/location' as any)}
+                padding={14}
                 style={{ width: '100%' }}
-                innerStyle={{
-                  backgroundColor: colors.surface,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 20,
-                  gap: 12,
-                }}
+                innerStyle={styles.quickActionRow}
               >
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 14,
-                    backgroundColor: '#6366F11A',
-                    borderWidth: 1,
-                    borderColor: '#6366F140',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="map-outline" size={24} color="#6366F1" />
-                </View>
+                <ClayIconBadge icon="map-outline" tone="mint" size={46} iconSize={23} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
                     Peta & Lokasi GPS
@@ -562,16 +644,15 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 <View
-                  style={{
-                    backgroundColor: '#6366F1',
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 10,
-                  }}
+                  style={[
+                    styles.quickActionPill,
+                    getClayShadow('soft', isDark),
+                    { backgroundColor: colors.mintBg },
+                  ]}
                 >
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Buka</Text>
+                  <Text style={{ color: colors.mint, fontSize: 12, fontWeight: '700' }}>Buka</Text>
                 </View>
-              </GlowCard>
+              </ClayCard>
             </View>
 
             {/* ── VEHICLE FILTER TOGGLE ── */}
@@ -669,18 +750,31 @@ export default function HomeScreen() {
         )}
 
         <View style={[styles.bottomSpacer, isWide ? styles.bottomSpacerDesktop : styles.bottomSpacerMobile]} />
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Floating Action Button: Scan Tiket Parkir */}
-      <AnimatedPressable
-        onPress={navigateToScanner}
-        style={[styles.floatingScanFab, isWide ? styles.floatingScanFabDesktop : styles.floatingScanFabMobile]}
-        pressScale={0.92}
-        accessibilityLabel="Pindai QR Tiket Parkir"
+      <Animated.View
+        entering={FadeInUp.delay(260).springify()}
+        style={[
+          styles.fabPositioner,
+          isWide ? styles.floatingScanFabDesktop : styles.floatingScanFabMobile,
+        ]}
       >
-        <Ionicons name="scan" size={20} color="#FFFFFF" />
-        <Text style={styles.floatingScanFabText}>Pindai Tiket</Text>
-      </AnimatedPressable>
+        <AnimatedPressable
+          onPress={navigateToScanner}
+          style={[
+            styles.floatingScanFab,
+            getClayShadow('button', isDark),
+            { backgroundColor: colors.primary },
+          ]}
+          pressScale={0.92}
+          haptic
+          accessibilityLabel="Pindai QR Tiket Parkir"
+        >
+          <Ionicons name="scan" size={20} color="#FFFFFF" />
+          <Text style={styles.floatingScanFabText}>Pindai Tiket</Text>
+        </AnimatedPressable>
+      </Animated.View>
     </View>
   );
 }
@@ -690,18 +784,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  // ─── Gradient Header ───────────────────────────────────────────
+  // ─── Soft Clay Header ──────────────────────────────────────────
   gradientHeader: {
-    backgroundColor: '#4338CA',
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    backgroundColor: '#6C5CE7',
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     paddingBottom: Spacing.xl,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: '#312E81',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
+    shadowColor: '#5B4FD9',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.24,
+    shadowRadius: 22,
     elevation: 8,
   },
   gradientOverlay1: {
@@ -710,8 +804,8 @@ const styles = StyleSheet.create({
     right: 0,
     width: '60%',
     height: '100%',
-    backgroundColor: '#7C3AED',
-    opacity: 0.55,
+    backgroundColor: '#8E7BFF',
+    opacity: 0.45,
     borderTopLeftRadius: 120,
     borderBottomLeftRadius: 80,
   },
@@ -721,23 +815,18 @@ const styles = StyleSheet.create({
     left: 0,
     width: '50%',
     height: '80%',
-    backgroundColor: '#4F46E5',
-    opacity: 0.4,
+    backgroundColor: '#5443D6',
+    opacity: 0.35,
     borderTopRightRadius: 100,
   },
   decorCircle1: {
     position: 'absolute', top: -60, right: -40,
     width: 200, height: 200, borderRadius: 100,
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   decorCircle2: {
     position: 'absolute', bottom: -40, left: '10%',
     width: 140, height: 140, borderRadius: 70,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  decorCircle3: {
-    position: 'absolute', top: '20%', left: -30,
-    width: 100, height: 100, borderRadius: 50,
     backgroundColor: 'rgba(255,255,255,0.06)',
   },
   headerInner: { maxWidth: 960, width: '100%', alignSelf: 'center' },
@@ -747,9 +836,9 @@ const styles = StyleSheet.create({
   },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   logoMark: {
-    width: 34, height: 34, borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)',
+    width: 36, height: 36, borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.38)',
     alignItems: 'center', justifyContent: 'center',
   },
   logoMarkText: {
@@ -761,10 +850,10 @@ const styles = StyleSheet.create({
     color: Colors.white, letterSpacing: 2,
   },
   headerIconBtn: {
-    width: 40, height: 40,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 12, borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    width: 42, height: 42,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 15, borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.32)',
     alignItems: 'center', justifyContent: 'center',
   },
   greetingRow: {
@@ -789,6 +878,28 @@ const styles = StyleSheet.create({
   },
   headerBadgeText: {
     fontSize: FontSize.xs, color: Colors.white, fontWeight: FontWeight.semibold,
+  },
+  prefChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  prefChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  prefChipText: {
+    fontSize: 11,
+    color: Colors.white,
+    fontWeight: FontWeight.semibold,
   },
 
   // ─── Scroll ────────────────────────────────────────────────────
@@ -863,11 +974,6 @@ const styles = StyleSheet.create({
     gap: 3,
     minHeight: 70,
   },
-  statBentoIcon: {
-    width: 30, height: 30, borderRadius: BorderRadius.sm,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: 2,
-  },
   statBentoValue: {
     fontSize: FontSize.md,
     fontWeight: FontWeight.extrabold,
@@ -877,6 +983,18 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: FontWeight.medium,
     textAlign: 'center',
+  },
+  quickActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  quickActionPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: ClayRadius.pill,
   },
 
   // ─── Sections ─────────────────────────────────────────────────
@@ -940,25 +1058,20 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm, borderWidth: 1,
   },
   demoBtnText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  floatingScanFab: {
+  fabPositioner: {
     position: 'absolute',
+    zIndex: 90,
+  },
+  floatingScanFab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#6366F1',
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 30,
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    elevation: 8,
-    zIndex: 90,
+    paddingVertical: 13,
+    paddingHorizontal: 20,
+    borderRadius: ClayRadius.pill,
   },
   floatingScanFabMobile: {
-    // Above bottom nav bar: iOS bar=84px, Android bar=72px; add 8px gap
-    bottom: Platform.OS === 'ios' ? 96 : 84,
+    bottom: Platform.OS === 'ios' ? 104 : 92,
     right: 20,
   },
   floatingScanFabDesktop: {

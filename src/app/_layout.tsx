@@ -16,13 +16,17 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import OfflineBanner from '../components/OfflineBanner';
 import { Colors } from '../constants/theme';
+import { AppLifecycleProvider } from '../context/AppLifecycleContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
+import { UserPreferencesProvider } from '../context/UserPreferencesContext';
 import { OnlineStatusProvider } from '../hooks/useOnlineStatus';
 
 SplashScreen.preventAutoHideAsync().catch(() => { });
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 // ============================================================
 // Animated Loading / Splash Screen
@@ -40,20 +44,23 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
   const containerOpacity = useRef(new Animated.Value(1)).current;
   const glowScale = useRef(new Animated.Value(0.5)).current;
   const glowOpacity = useRef(new Animated.Value(0)).current;
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   useEffect(() => {
+    const dotLoops: Animated.CompositeAnimation[] = [];
     // Step 1: Glow ring appears
     Animated.parallel([
       Animated.timing(glowScale, {
         toValue: 1.5,
         duration: 800,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(glowOpacity, {
         toValue: 0.3,
         duration: 800,
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
 
@@ -65,12 +72,12 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
           toValue: 1,
           friction: 5,
           tension: 80,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(logoOpacity, {
           toValue: 1,
           duration: 400,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
     ]).start();
@@ -82,13 +89,13 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
         Animated.timing(titleOpacity, {
           toValue: 1,
           duration: 400,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(titleTranslate, {
           toValue: 0,
           duration: 400,
           easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
     ]).start();
@@ -99,7 +106,7 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
       Animated.timing(taglineOpacity, {
         toValue: 1,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
 
@@ -109,7 +116,7 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
       Animated.timing(dotsOpacity, {
         toValue: 1,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start(() => {
       // Pulsing dots animation loop
@@ -120,36 +127,41 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
             Animated.timing(dot, {
               toValue: 1,
               duration: 400,
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.timing(dot, {
               toValue: 0.3,
               duration: 400,
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
           ])
         );
 
-      pulseDot(dot1, 0).start();
-      pulseDot(dot2, 150).start();
-      pulseDot(dot3, 300).start();
+      const loop1 = pulseDot(dot1, 0);
+      const loop2 = pulseDot(dot2, 150);
+      const loop3 = pulseDot(dot3, 300);
+      dotLoops.push(loop1, loop2, loop3);
+      loop1.start();
+      loop2.start();
+      loop3.start();
     });
 
     // Step 6: Glow pulses
-    Animated.loop(
+    const glowLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(glowOpacity, {
           toValue: 0.15,
           duration: 1200,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(glowOpacity, {
           toValue: 0.3,
           duration: 1200,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ])
-    ).start();
+    );
+    glowLoop.start();
 
     // Step 7: Fade out after minimum display time
     const timer = setTimeout(() => {
@@ -157,14 +169,31 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
         toValue: 0,
         duration: 500,
         easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }).start(() => {
-        onFinish();
+        onFinishRef.current();
       });
     }, 2200);
 
-    return () => clearTimeout(timer);
-  }, []);
+    return () => {
+      clearTimeout(timer);
+      glowLoop.stop();
+      dotLoops.forEach((loop) => loop.stop());
+    };
+  }, [
+    containerOpacity,
+    dot1,
+    dot2,
+    dot3,
+    dotsOpacity,
+    glowOpacity,
+    glowScale,
+    logoOpacity,
+    logoScale,
+    taglineOpacity,
+    titleOpacity,
+    titleTranslate,
+  ]);
 
   return (
     <Animated.View style={[styles.splashContainer, { opacity: containerOpacity }]}>
@@ -304,8 +333,10 @@ export default function RootLayout() {
         <OnlineStatusProvider>
           <ToastProvider>
             <AuthProvider>
-              <NotificationProvider>
-              <NavigationGuard>
+              <UserPreferencesProvider>
+                <AppLifecycleProvider>
+                  <NotificationProvider>
+                    <NavigationGuard>
                 <Stack screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="index" options={{ headerShown: false }} />
                   <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -360,10 +391,22 @@ export default function RootLayout() {
                     }}
                   />
 
+                  {/* Pengaturan Aplikasi */}
+                  <Stack.Screen
+                    name="settings"
+                    options={{
+                      headerShown: false,
+                      presentation: 'card',
+                      animation: 'slide_from_right',
+                    }}
+                  />
+
                 </Stack>
               </NavigationGuard>
               <OfflineBanner />
-              </NotificationProvider>
+                  </NotificationProvider>
+                </AppLifecycleProvider>
+              </UserPreferencesProvider>
             </AuthProvider>
           </ToastProvider>
         </OnlineStatusProvider>

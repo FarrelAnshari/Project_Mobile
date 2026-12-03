@@ -50,7 +50,7 @@ export default function VehicleToggle({ value, onChange }: Props) {
       damping: 20,
       stiffness: 200,
     });
-  }, [value]);
+  }, [value, sliderX]);
 
   const sliderStyle = useAnimatedStyle(() => ({
     left: `${sliderX.value}%`,

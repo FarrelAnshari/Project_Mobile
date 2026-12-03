@@ -2,27 +2,35 @@
  * PARKIN — Smart Campus Parking
  * Component: AnimatedOccupancyBar
  *
- * Progress bar kepadatan yang dianimasikan menggunakan Reanimated.
- * Bar melebar dari 0 ke nilai target saat pertama muncul,
- * menggunakan scaleX transform (kompatibel dengan Reanimated worklet).
- *
- * Upgrade dari OccupancyBar.tsx.
- *
- * Usage:
- *   <AnimatedOccupancyBar percent={72} height={8} />
+ * Kapsul progress bar 3D Claymorphism dengan animasi kenyal (spring)
+ * dan kilau highlight di sisi atas bar.
  */
 
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  LayoutChangeEvent,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import Animated, {
-  useSharedValue,
   useAnimatedStyle,
-  withTiming,
-  Easing,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
 } from 'react-native-reanimated';
-import { getOccupancyBarColor } from '../utils/parkingStatus';
-import { FontSize, FontWeight } from '../constants/theme';
+import {
+  ClayRadius,
+  FontSize,
+  FontWeight,
+  getClayShadow,
+  MotionTokens,
+} from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 import { useThemeColors } from '../hooks/useThemeColors';
+import { getOccupancyBarColor } from '../utils/parkingStatus';
 
 interface Props {
   percent: number; // 0–100
@@ -32,36 +40,45 @@ interface Props {
   duration?: number;
 }
 
-export default function AnimatedOccupancyBar({
+function AnimatedOccupancyBar({
   percent,
   showLabel = true,
-  height = 8,
+  height = 10,
   style,
-  duration = 800,
 }: Props) {
   const colors = useThemeColors();
+  const { isDark } = useTheme();
+  const reducedMotion = useReducedMotion();
   const clampedPercent = Math.max(0, Math.min(100, percent));
   const barColor = getOccupancyBarColor(clampedPercent);
 
-  // scaleX: 0 → 1 (full width), starts from left using transformOrigin trick
-  const scaleX = useSharedValue(0);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const fillWidth = useSharedValue(0);
 
   useEffect(() => {
-    scaleX.value = withTiming(clampedPercent / 100, {
-      duration,
-      easing: Easing.out(Easing.cubic),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clampedPercent]);
+    if (trackWidth <= 0) return;
+    const targetWidth = (clampedPercent / 100) * trackWidth;
+
+    if (reducedMotion) {
+      fillWidth.value = targetWidth;
+      return;
+    }
+
+    fillWidth.value = withSpring(targetWidth, MotionTokens.springFluid);
+  }, [clampedPercent, trackWidth, reducedMotion, fillWidth]);
+
+  const handleTrackLayout = (e: LayoutChangeEvent) => {
+    const nextWidth = e.nativeEvent.layout.width;
+    if (Math.abs(nextWidth - trackWidth) > 0.5) {
+      setTrackWidth(nextWidth);
+    }
+  };
 
   const fillAnimStyle = useAnimatedStyle(() => ({
-    transform: [
-      // Shift origin to left edge: translateX by -50% of width then scale
-      { translateX: -50 }, // half of 100% virtual width workaround
-      { scaleX: scaleX.value },
-      { translateX: 50 },
-    ],
+    width: fillWidth.value,
   }));
+
+  const insetShadow = getClayShadow('input', isDark);
 
   return (
     <View
@@ -71,27 +88,40 @@ export default function AnimatedOccupancyBar({
       style={[styles.container, style]}
     >
       <View
+        onLayout={handleTrackLayout}
         style={[
           styles.track,
+          insetShadow,
           {
             height,
-            backgroundColor: colors.borderLight,
-            borderRadius: height / 2,
+            backgroundColor: colors.surfaceSoft,
+            borderRadius: ClayRadius.pill,
           },
         ]}
       >
-        {/* Full-width fill that scales from 0 using scaleX */}
         <Animated.View
           style={[
             styles.fill,
             {
               backgroundColor: barColor,
-              height,
-              borderRadius: height / 2,
+              height: Math.max(4, height - 2),
+              borderRadius: ClayRadius.pill,
+              shadowColor: barColor,
             },
             fillAnimStyle,
           ]}
-        />
+        >
+          <View
+            pointerEvents="none"
+            style={[
+              styles.glossHighlight,
+              {
+                height: Math.max(1.5, height * 0.28),
+                borderRadius: ClayRadius.pill,
+              },
+            ]}
+          />
+        </Animated.View>
       </View>
       {showLabel && (
         <Text style={[styles.label, { color: barColor }]}>
@@ -110,16 +140,30 @@ const styles = StyleSheet.create({
   },
   track: {
     flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 1,
     overflow: 'hidden',
   },
   fill: {
-    // Width is always 100% of parent; scaleX controls visible portion
-    width: '100%',
+    position: 'relative',
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.28,
+    shadowRadius: 6,
+  },
+  glossHighlight: {
+    position: 'absolute',
+    top: 1,
+    left: 4,
+    right: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.36)',
   },
   label: {
     fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
+    fontWeight: FontWeight.bold,
     minWidth: 36,
     textAlign: 'right',
   },
 });
+
+export default React.memo(AnimatedOccupancyBar);

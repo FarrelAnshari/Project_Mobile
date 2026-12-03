@@ -3,47 +3,61 @@
  * Component: ParkingCard
  *
  * Displays one parking area with occupancy info, status badge,
- * a "Rute" button (opens Google Maps), and smooth interactions.
- * Fully accessible.
+ * a "Rute" button (opens Google Maps), smooth spring interactions,
+ * and subtle Web hover elevation.
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import Animated, {
-  useSharedValue,
   useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 import {
   BorderRadius,
+  ClayRadius,
   Colors,
   FontSize,
   FontWeight,
-  Shadow,
+  getClayShadow,
+  MotionTokens,
   Spacing,
 } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
-import { useThemeColors } from '../hooks/useThemeColors';
 import { ParkingArea } from '../data/parkingData';
+import { useThemeColors } from '../hooks/useThemeColors';
 import { getOccupancyPercent, needsAlert } from '../utils/parkingStatus';
 import AnimatedOccupancyBar from './AnimatedOccupancyBar';
+import AnimatedPressable from './AnimatedPressable';
 import StatusBadge from './StatusBadge';
 
 interface Props {
   area: ParkingArea;
   onPress?: (area: ParkingArea) => void;
   compact?: boolean;
-  style?: any;
+  style?: StyleProp<ViewStyle>;
   vehicleType?: 'all' | 'car' | 'motorcycle' | 'motor' | 'mobil';
 }
 
-function getAccentColor(percent: number, colors: any): string {
+function getAccentColor(percent: number, colors: ReturnType<typeof useThemeColors>): string {
   if (percent < 50) return colors.success;
   if (percent < 80) return colors.warning;
   return colors.danger;
 }
 
-export default function ParkingCard({
+function ParkingCard({
   area,
   onPress,
   compact = false,
@@ -52,6 +66,8 @@ export default function ParkingCard({
 }: Props) {
   const colors = useThemeColors();
   const { isDark } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const [isHovered, setIsHovered] = useState(false);
 
   const percent =
     typeof area.occupancy === 'number'
@@ -61,15 +77,32 @@ export default function ParkingCard({
   const accentColor = getAccentColor(percent, colors);
 
   const scale = useSharedValue(1);
+  const translateY = useSharedValue(0);
+
   const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: scale.value }, { translateY: translateY.value }],
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.97, { damping: 15, stiffness: 300 });
+    if (reducedMotion) return;
+    scale.value = withSpring(0.96, MotionTokens.springSnappy);
   };
+
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 300 });
+    if (reducedMotion) return;
+    scale.value = withSpring(1, MotionTokens.springBouncy);
+  };
+
+  const handleHoverIn = () => {
+    setIsHovered(true);
+    if (reducedMotion) return;
+    translateY.value = withSpring(-2, MotionTokens.springSnappy);
+  };
+
+  const handleHoverOut = () => {
+    setIsHovered(false);
+    if (reducedMotion) return;
+    translateY.value = withSpring(0, MotionTokens.springFluid);
   };
 
   const handleRoute = () => {
@@ -79,43 +112,58 @@ export default function ParkingCard({
     ).catch(() => {});
   };
 
-  // Vehicle capacity estimates (mock split — adjust when API supports it)
-  const carSlots = vehicleType !== 'motorcycle' ? Math.round(area.available * 0.6) : null;
-  const motoSlots = vehicleType !== 'car' ? Math.round(area.available * 0.4) : null;
+  const isCar = vehicleType === 'car' || vehicleType === 'mobil';
+  const isMoto = vehicleType === 'motorcycle' || vehicleType === 'motor';
+  const carSlots = !isMoto ? Math.round(area.available * 0.6) : null;
+  const motoSlots = !isCar ? Math.round(area.available * 0.4) : null;
+
+  const baseBorderColor = hasAlert
+    ? colors.danger + '60'
+    : isDark
+    ? 'rgba(255,255,255,0.09)'
+    : 'rgba(255,255,255,0.92)';
+  const clayShadow = getClayShadow('card', isDark);
 
   return (
     <Animated.View style={[pressStyle, style]}>
-      <TouchableOpacity
+      <Pressable
         style={[
           styles.card,
-          Shadow.sm,
+          clayShadow,
           {
             backgroundColor: colors.surface,
-            borderColor: isDark ? colors.border : colors.borderLight,
+            borderColor: isHovered ? accentColor + '55' : baseBorderColor,
           },
           compact && styles.cardCompact,
-          hasAlert && [styles.cardAlert, { borderColor: colors.danger + '60' }],
+          hasAlert && styles.cardAlert,
         ]}
         onPress={() => onPress?.(area)}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        activeOpacity={1}
-        accessible={true}
-        accessibilityRole="button"
+        onHoverIn={Platform.OS === 'web' ? handleHoverIn : undefined}
+        onHoverOut={Platform.OS === 'web' ? handleHoverOut : undefined}
+        accessible={Platform.OS !== 'web'}
+        accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
         accessibilityLabel={`${area.name}. ${percent} persen terisi. ${area.available} slot tersedia. Status: ${area.status}.`}
         accessibilityHint="Ketuk untuk melihat detail area parkir ini"
       >
-        {/* Left accent bar */}
+        {/* Crisp pill inset accent bar */}
         <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
 
         <View style={styles.cardInner}>
           {/* Header row */}
           <View style={styles.header}>
             <View style={styles.titleBlock}>
-              <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="tail">
+              <Text
+                style={[styles.name, { color: colors.textPrimary }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {area.name}
               </Text>
-              <Text style={[styles.updated, { color: colors.textTertiary }]}>{area.lastUpdated || area.updated_at}</Text>
+              <Text style={[styles.updated, { color: colors.textTertiary }]}>
+                {area.lastUpdated || area.updated_at}
+              </Text>
             </View>
             <StatusBadge status={area.status} size="sm" />
           </View>
@@ -123,19 +171,50 @@ export default function ParkingCard({
           {/* Stats row */}
           <View style={styles.mainInfo}>
             <View style={styles.statsContainer}>
-              <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: accentColor }]}>{percent}%</Text>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Terisi</Text>
+              <View
+                style={[
+                  styles.percentPill,
+                  { backgroundColor: accentColor + (isDark ? '20' : '14') },
+                ]}
+              >
+                <Text style={[styles.statValue, { color: accentColor }]}>
+                  {percent}%
+                </Text>
+                <Text style={[styles.statLabel, { color: accentColor }]}>
+                  Terisi
+                </Text>
               </View>
-              <View style={[styles.statDivider, { backgroundColor: colors.borderLight }]} />
+              <View
+                style={[
+                  styles.statDivider,
+                  { backgroundColor: colors.borderLight },
+                ]}
+              />
               <View style={styles.statItem}>
-                <Text style={[styles.statValueDark, { color: colors.textPrimary }]}>{area.available}</Text>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Tersedia</Text>
+                <Text
+                  style={[styles.statValueDark, { color: colors.textPrimary }]}
+                >
+                  {area.available}
+                </Text>
+                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                  Tersedia
+                </Text>
               </View>
-              <View style={[styles.statDivider, { backgroundColor: colors.borderLight }]} />
+              <View
+                style={[
+                  styles.statDivider,
+                  { backgroundColor: colors.borderLight },
+                ]}
+              />
               <View style={styles.statItem}>
-                <Text style={[styles.statValueDark, { color: colors.textPrimary }]}>{area.capacity}</Text>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Kapasitas</Text>
+                <Text
+                  style={[styles.statValueDark, { color: colors.textPrimary }]}
+                >
+                  {area.capacity}
+                </Text>
+                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                  Kapasitas
+                </Text>
               </View>
             </View>
           </View>
@@ -143,13 +222,20 @@ export default function ParkingCard({
           {/* Vehicle slots (when filter active) */}
           {vehicleType !== 'all' && (
             <View style={styles.vehicleRow}>
-              {vehicleType === 'car' && carSlots !== null && (
-                <View style={[styles.vehicleBadge, { backgroundColor: colors.primary + (isDark ? '25' : '10') }]}>
+              {isCar && carSlots !== null && (
+                <View
+                  style={[
+                    styles.vehicleBadge,
+                    { backgroundColor: colors.primary + (isDark ? '25' : '10') },
+                  ]}
+                >
                   <Ionicons name="car-outline" size={12} color={colors.primary} />
-                  <Text style={[styles.vehicleBadgeText, { color: colors.primary }]}>~{carSlots} slot mobil</Text>
+                  <Text style={[styles.vehicleBadgeText, { color: colors.primary }]}>
+                    ~{carSlots} slot mobil
+                  </Text>
                 </View>
               )}
-              {vehicleType === 'motorcycle' && motoSlots !== null && (
+              {isMoto && motoSlots !== null && (
                 <View style={[styles.vehicleBadge, { backgroundColor: colors.infoBg }]}>
                   <Ionicons name="bicycle-outline" size={12} color={colors.info} />
                   <Text style={[styles.vehicleBadgeText, { color: colors.info }]}>
@@ -167,30 +253,46 @@ export default function ParkingCard({
 
           {/* Bottom action row */}
           {!compact && (
-            <View style={[styles.actionRow, { borderTopColor: colors.borderLight }]}>
-              <TouchableOpacity
-                style={[styles.routeBtn, { backgroundColor: colors.primary + (isDark ? '25' : '10') }]}
+            <View
+              style={[
+                styles.actionRow,
+                { borderTopColor: colors.borderLight },
+              ]}
+            >
+              <AnimatedPressable
+                style={[
+                  styles.routeBtn,
+                  { backgroundColor: colors.primary + (isDark ? '25' : '12') },
+                ]}
                 onPress={handleRoute}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                pressScale={0.93}
                 accessibilityLabel={`Buka rute ke ${area.name}`}
                 accessibilityRole="link"
               >
                 <Ionicons name="navigate-outline" size={13} color={colors.primary} />
-                <Text style={[styles.routeBtnText, { color: colors.primary }]}>Rute</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                <Text style={[styles.routeBtnText, { color: colors.primary }]}>
+                  Rute
+                </Text>
+              </AnimatedPressable>
+              <AnimatedPressable
                 style={styles.detailBtn}
                 onPress={() => onPress?.(area)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                pressScale={0.93}
                 accessibilityLabel={`Detail area parkir ${area.name}`}
               >
-                <Text style={[styles.detailBtnText, { color: colors.textSecondary }]}>Detail</Text>
-                <Ionicons name="chevron-forward" size={13} color={colors.textTertiary} />
-              </TouchableOpacity>
+                <Text style={[styles.detailBtnText, { color: colors.textSecondary }]}>
+                  Detail
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={13}
+                  color={colors.textTertiary}
+                />
+              </AnimatedPressable>
             </View>
           )}
         </View>
-      </TouchableOpacity>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -198,10 +300,8 @@ export default function ParkingCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.xl,
+    borderRadius: ClayRadius.card,
     marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
     flexDirection: 'row',
     overflow: 'hidden',
   },
@@ -209,13 +309,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   cardAlert: {
-    borderColor: Colors.danger + '50',
     borderWidth: 1.5,
   },
   accentBar: {
     width: 4,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderBottomLeftRadius: BorderRadius.xl,
+    marginVertical: 10,
+    marginLeft: 6,
+    borderRadius: 4,
   },
   cardInner: {
     flex: 1,
@@ -249,6 +349,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
+  },
+  percentPill: {
+    alignItems: 'center',
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.md,
   },
   statItem: {
     alignItems: 'center',
@@ -291,9 +397,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
     color: Colors.primary,
   },
-  barSection: {
-    // marginTop handled by parent gap
-  },
+  barSection: {},
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -306,7 +410,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.sm + 2,
     paddingVertical: 5,
     borderRadius: BorderRadius.full,
     backgroundColor: Colors.primary + '10',
@@ -320,6 +424,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
   detailBtnText: {
     fontSize: FontSize.xs,
@@ -327,3 +433,5 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
   },
 });
+
+export default React.memo(ParkingCard);
