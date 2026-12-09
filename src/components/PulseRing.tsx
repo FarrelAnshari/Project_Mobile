@@ -33,7 +33,7 @@ interface Props {
   children?: React.ReactNode;
 }
 
-function Ring({
+const Ring = React.memo(function Ring({
   color,
   size,
   delay,
@@ -103,9 +103,9 @@ function Ring({
       ]}
     />
   );
-}
+});
 
-export default function PulseRing({
+function PulseRing({
   color = '#6366F1',
   size = 80,
   rings = 3,
@@ -139,3 +139,5 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
 });
+
+export default React.memo(PulseRing);

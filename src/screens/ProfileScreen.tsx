@@ -9,7 +9,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -98,10 +98,28 @@ export default function ProfileScreen() {
   const [pwError, setPwError] = useState('');
   const [pwLoading, setPwLoading] = useState(false);
 
-  // Status sesi modal (Task 03)
+  // Status sesi modal
   const [sessionModalVisible, setSessionModalVisible] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
+  const isMountedRef = useRef(true);
+  const tokenCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const logoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (tokenCopyTimerRef.current) {
+        clearTimeout(tokenCopyTimerRef.current);
+        tokenCopyTimerRef.current = null;
+      }
+      if (logoutTimerRef.current) {
+        clearTimeout(logoutTimerRef.current);
+        logoutTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleOpenSessionModal = useCallback(async () => {
     try {
@@ -232,7 +250,7 @@ export default function ProfileScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* SOFT CLAY HEADER SECTION */}
       <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
-        <ClayFloatingShapes variant="header" />
+        <ClayFloatingShapes variant="header" animated={false} />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
         <SafeAreaView>
@@ -581,14 +599,15 @@ export default function ProfileScreen() {
         <View style={{ height: 16 }} />
       </ScrollView>
 
-      {/* ===== Modal Edit Profil ===== */}
-      <Modal
-        visible={editModalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setEditModalVisible(false)}
-        accessibilityViewIsModal
-      >
+      {/* ===== Modal Edit Profil (lazy-mount saat dibuka) ===== */}
+      {editModalVisible && (
+        <Modal
+          visible={editModalVisible}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setEditModalVisible(false)}
+          accessibilityViewIsModal
+        >
         <KeyboardAvoidingView
           style={styles.modalFlex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -688,15 +707,17 @@ export default function ProfileScreen() {
           </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
+      )}
 
-      {/* ===== Modal Ubah Password ===== */}
-      <Modal
-        visible={pwModalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setPwModalVisible(false)}
-        accessibilityViewIsModal
-      >
+      {/* ===== Modal Ubah Password (lazy-mount saat dibuka) ===== */}
+      {pwModalVisible && (
+        <Modal
+          visible={pwModalVisible}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setPwModalVisible(false)}
+          accessibilityViewIsModal
+        >
         <KeyboardAvoidingView
           style={styles.modalFlex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -775,15 +796,17 @@ export default function ProfileScreen() {
           </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
+      )}
 
-      {/* ===== Modal Status Sesi (Task 03) ===== */}
-      <Modal
-        visible={sessionModalVisible}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setSessionModalVisible(false)}
-        accessibilityViewIsModal
-      >
+      {/* ===== Modal Status Sesi (lazy-mount saat dibuka) ===== */}
+      {sessionModalVisible && (
+        <Modal
+          visible={sessionModalVisible}
+          animationType="fade"
+          transparent={true}
+          onRequestClose={() => setSessionModalVisible(false)}
+          accessibilityViewIsModal
+        >
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: Spacing.lg }}>
           <View style={{ backgroundColor: colors.surface, borderRadius: BorderRadius.xl, padding: Spacing.xl, width: '100%', maxWidth: 440, ...Shadow.md, borderWidth: isDark ? 1 : 0, borderColor: colors.borderLight }}>
             <View style={{ alignItems: 'center', marginBottom: Spacing.md }}>
@@ -829,7 +852,11 @@ export default function ProfileScreen() {
                     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
                       navigator.clipboard.writeText(sessionToken);
                       setTokenCopied(true);
-                      setTimeout(() => setTokenCopied(false), 2000);
+                      if (tokenCopyTimerRef.current) clearTimeout(tokenCopyTimerRef.current);
+                      tokenCopyTimerRef.current = setTimeout(() => {
+                        tokenCopyTimerRef.current = null;
+                        if (isMountedRef.current) setTokenCopied(false);
+                      }, 2000);
                     } else {
                       Alert.alert('Access Token Disalin', sessionToken);
                     }
@@ -865,7 +892,11 @@ export default function ProfileScreen() {
                 style={{ backgroundColor: colors.danger + '15', borderWidth: 1, borderColor: colors.danger + '40', paddingVertical: Spacing.sm + 2, borderRadius: BorderRadius.md, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
                 onPress={() => {
                   setSessionModalVisible(false);
-                  setTimeout(() => handleLogout(), 300);
+                  if (logoutTimerRef.current) clearTimeout(logoutTimerRef.current);
+                  logoutTimerRef.current = setTimeout(() => {
+                    logoutTimerRef.current = null;
+                    if (isMountedRef.current) handleLogout();
+                  }, 300);
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Hapus token dan logout"
@@ -877,6 +908,7 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+      )}
     </View>
   );
 }
@@ -885,7 +917,7 @@ export default function ProfileScreen() {
 // Sub-components
 // ============================================================
 
-function MenuRow({
+const MenuRow = React.memo(function MenuRow({
   icon,
   label,
   subtitle,
@@ -932,7 +964,7 @@ function MenuRow({
       )}
     </Wrapper>
   );
-}
+});
 
 function SettingRow({
   label,

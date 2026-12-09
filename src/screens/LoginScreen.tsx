@@ -85,6 +85,20 @@ export default function LoginScreen() {
   const verifyOpacity = useRef(new Animated.Value(0)).current;
 
   const passwordRef = useRef<any>(null);
+  const isMountedRef = useRef(true);
+  const loginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bioTimer1Ref = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bioTimer2Ref = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (loginTimerRef.current) clearTimeout(loginTimerRef.current);
+      if (bioTimer1Ref.current) clearTimeout(bioTimer1Ref.current);
+      if (bioTimer2Ref.current) clearTimeout(bioTimer2Ref.current);
+    };
+  }, []);
 
   // Animate verifying overlay
   useEffect(() => {
@@ -208,7 +222,10 @@ export default function LoginScreen() {
       if (result.success) {
         setVerificationSuccess(true);
         toast.success('Login Berhasil! Selamat datang di PARKIN.');
-        setTimeout(() => {
+        if (loginTimerRef.current) clearTimeout(loginTimerRef.current);
+        loginTimerRef.current = setTimeout(() => {
+          loginTimerRef.current = null;
+          if (!isMountedRef.current) return;
           setIsVerifying(false);
           router.replace('/(tabs)');
         }, 750);
@@ -268,9 +285,15 @@ export default function LoginScreen() {
     setScanStatus('scanning');
     setBiometricModalVisible(true);
 
-    setTimeout(async () => {
+    if (bioTimer1Ref.current) clearTimeout(bioTimer1Ref.current);
+    if (bioTimer2Ref.current) clearTimeout(bioTimer2Ref.current);
+    bioTimer1Ref.current = setTimeout(() => {
+      bioTimer1Ref.current = null;
+      if (!isMountedRef.current) return;
       setScanStatus('success');
-      setTimeout(async () => {
+      bioTimer2Ref.current = setTimeout(async () => {
+        bioTimer2Ref.current = null;
+        if (!isMountedRef.current) return;
         setBiometricModalVisible(false);
         await performLogin('mahasiswa@parkin.campus.id', 'parkin123');
       }, 700);

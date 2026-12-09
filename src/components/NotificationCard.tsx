@@ -30,7 +30,7 @@ interface Props {
   onViewAlternative?: () => void;
 }
 
-export default function NotificationCard({
+function NotificationCard({
   area,
   alternativeArea,
   onDismiss,
@@ -205,3 +205,5 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 });
+
+export default React.memo(NotificationCard);

@@ -12,6 +12,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, StyleProp, TextStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 interface Props {
   value: number;
@@ -22,7 +23,7 @@ interface Props {
   decimals?: number;
 }
 
-export default function CountUpText({
+function CountUpText({
   value,
   suffix = '',
   prefix = '',
@@ -30,15 +31,31 @@ export default function CountUpText({
   duration = 900,
   decimals = 0,
 }: Props) {
-  const [displayValue, setDisplayValue] = useState(0);
-  const currentValueRef = useRef(0);
+  const reducedMotion = useReducedMotion();
+  const [displayText, setDisplayText] = useState(() =>
+    reducedMotion ? value.toFixed(decimals) : (0).toFixed(decimals)
+  );
+  const currentValueRef = useRef(reducedMotion ? value : 0);
   const startTimeRef = useRef<number | null>(null);
-  const startValueRef = useRef(0);
+  const startValueRef = useRef(reducedMotion ? value : 0);
+  const lastFormattedRef = useRef(
+    reducedMotion ? value.toFixed(decimals) : (0).toFixed(decimals)
+  );
+  const lastCommitTimeRef = useRef(0);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (reducedMotion || duration <= 0) {
+      const targetStr = value.toFixed(decimals);
+      currentValueRef.current = value;
+      lastFormattedRef.current = targetStr;
+      setDisplayText(targetStr);
+      return;
+    }
+
     startValueRef.current = currentValueRef.current;
     startTimeRef.current = null;
+    lastCommitTimeRef.current = 0;
 
     const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
@@ -49,13 +66,28 @@ export default function CountUpText({
       const elapsed = timestamp - startTimeRef.current;
       const progress = Math.min(elapsed / duration, 1);
       const easedProgress = easeOut(progress);
-      const current = startValueRef.current + (value - startValueRef.current) * easedProgress;
+      const current =
+        progress >= 1
+          ? value
+          : startValueRef.current + (value - startValueRef.current) * easedProgress;
 
       currentValueRef.current = current;
-      setDisplayValue(current);
+      const formatted = current.toFixed(decimals);
+
+      if (
+        progress >= 1 ||
+        (formatted !== lastFormattedRef.current &&
+          timestamp - lastCommitTimeRef.current >= 32)
+      ) {
+        lastFormattedRef.current = formatted;
+        lastCommitTimeRef.current = timestamp;
+        setDisplayText(formatted);
+      }
 
       if (progress < 1) {
         rafRef.current = requestAnimationFrame(animate);
+      } else {
+        rafRef.current = null;
       }
     };
 
@@ -63,13 +95,16 @@ export default function CountUpText({
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
       }
     };
-  }, [value, duration]);
+  }, [value, duration, decimals, reducedMotion]);
 
   return (
     <Text style={style}>
-      {prefix}{displayValue.toFixed(decimals)}{suffix}
+      {prefix}{displayText}{suffix}
     </Text>
   );
 }
+
+export default React.memo(CountUpText);

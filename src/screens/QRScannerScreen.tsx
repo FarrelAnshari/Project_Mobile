@@ -149,6 +149,19 @@ export default function QRScannerScreen() {
   // Debounce: mencegah trigger berulang dalam 3 detik
   const lastScanTime = useRef<number>(0);
   const DEBOUNCE_MS = 3000;
+  const isMountedRef = useRef(true);
+  const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (scanTimerRef.current) {
+        clearTimeout(scanTimerRef.current);
+        scanTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Status log
   const [statusLog, setStatusLog] = useState<string[]>([
@@ -234,7 +247,10 @@ export default function QRScannerScreen() {
       triggerSuccessFeedback().catch(() => {});
 
       // Parse & show modal setelah delay singkat (efek animasi overlay)
-      setTimeout(() => {
+      if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+      scanTimerRef.current = setTimeout(() => {
+        scanTimerRef.current = null;
+        if (!isMountedRef.current) return;
         const parsed = parseQRPayload(data);
         const result: ScanResult = {
           ...parsed,
@@ -714,7 +730,7 @@ export default function QRScannerScreen() {
 }
 
 // ─── Status Log Panel ─────────────────────────────────────────────────────────
-function StatusLogPanel({
+const StatusLogPanel = React.memo(function StatusLogPanel({
   logs,
   compact = false,
 }: {
@@ -732,7 +748,7 @@ function StatusLogPanel({
       ))}
     </View>
   );
-}
+});
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({

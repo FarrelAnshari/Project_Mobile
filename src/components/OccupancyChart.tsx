@@ -7,9 +7,10 @@
  * dan badge status otomatis.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
@@ -60,7 +61,15 @@ function getStatusLabel(value: number): string {
   return 'Hampir Penuh';
 }
 
-function AnimatedBar({
+const Y_LABELS = [100, 75, 50, 25, 0] as const;
+const GRID_LINES = [75, 50, 25] as const;
+const LEGEND_ITEMS = [
+  { label: 'Tersedia', color: Colors.success },
+  { label: 'Ramai', color: Colors.warning },
+  { label: 'Penuh', color: Colors.danger },
+] as const;
+
+const AnimatedBar = React.memo(function AnimatedBar({
   value,
   maxHeight,
   color,
@@ -74,28 +83,36 @@ function AnimatedBar({
   isActive: boolean;
 }) {
   const reducedMotion = useReducedMotion();
-  const targetHeight = Math.max(4, (value / 100) * maxHeight);
-  const barHeight = useSharedValue(reducedMotion ? targetHeight : 0);
+  const targetScale = Math.max(0.03, Math.min(1, value / 100));
+  const progress = useSharedValue(reducedMotion ? targetScale : 0.03);
 
   useEffect(() => {
     if (reducedMotion) {
-      barHeight.value = targetHeight;
+      progress.value = targetScale;
       return;
     }
-    barHeight.value = withDelay(
+    progress.value = withDelay(
       delay,
-      withSpring(targetHeight, MotionTokens.springFluid)
+      withSpring(targetScale, MotionTokens.springFluid)
     );
-  }, [barHeight, delay, reducedMotion, targetHeight]);
+    return () => {
+      cancelAnimation(progress);
+    };
+  }, [delay, progress, reducedMotion, targetScale]);
 
-  const barStyle = useAnimatedStyle(() => ({
-    height: barHeight.value,
-  }));
+  const barStyle = useAnimatedStyle(() => {
+    const scaleY = Math.max(0.03, progress.value);
+    const translateY = ((1 - scaleY) * maxHeight) / 2;
+    return {
+      transform: [{ translateY }, { scaleY }],
+    };
+  });
 
   return (
     <Animated.View
       style={[
         styles.bar,
+        { height: maxHeight },
         barStyle,
         {
           backgroundColor: color,
@@ -107,9 +124,76 @@ function AnimatedBar({
       <View pointerEvents="none" style={styles.barSheen} />
     </Animated.View>
   );
-}
+});
 
-export default function OccupancyChart({
+const BarColumn = React.memo(function BarColumn({
+  point,
+  idx,
+  isSelected,
+  color,
+  chartMaxHeight,
+  compact,
+  textTertiary,
+  primaryColor,
+  onSelect,
+}: {
+  point: ChartDataPoint;
+  idx: number;
+  isSelected: boolean;
+  color: string;
+  chartMaxHeight: number;
+  compact: boolean;
+  textTertiary: string;
+  primaryColor: string;
+  onSelect: (idx: number) => void;
+}) {
+  const handlePress = useCallback(() => {
+    onSelect(idx);
+  }, [idx, onSelect]);
+
+  return (
+    <Pressable
+      onPress={!compact ? handlePress : undefined}
+      onHoverIn={
+        !compact && Platform.OS === 'web' ? handlePress : undefined
+      }
+      style={styles.barColumn}
+      accessibilityRole="button"
+      accessibilityLabel={`${point.label}, kepadatan ${point.value} persen`}
+    >
+      {!compact && isSelected && (
+        <Text style={[styles.valueLabel, { color }]}>
+          {point.value}%
+        </Text>
+      )}
+      <View style={[styles.barTrack, { height: chartMaxHeight }]}>
+        <AnimatedBar
+          value={point.value}
+          maxHeight={chartMaxHeight}
+          color={color}
+          delay={idx * 35}
+          isActive={isSelected}
+        />
+      </View>
+      <Text
+        style={[
+          styles.xLabel,
+          { color: textTertiary },
+          (point.highlight || isSelected) && [
+            styles.xLabelHighlight,
+            { color: primaryColor },
+          ],
+          compact && styles.xLabelCompact,
+        ]}
+        numberOfLines={1}
+      >
+        {point.label}
+      </Text>
+    </Pressable>
+  );
+});
+
+function OccupancyChart({
   data,
   height = 160,
   title,
@@ -123,8 +207,11 @@ export default function OccupancyChart({
     defaultIdx >= 0 ? defaultIdx : null
   );
 
+  const handleSelectBar = useCallback((idx: number) => {
+    setSelectedIdx(idx);
+  }, []);
+
   const chartMaxHeight = height - 32;
-  const yLabels = [100, 75, 50, 25, 0];
 
   const inspectedIdx =
     selectedIdx !== null && data[selectedIdx]
@@ -182,7 +269,7 @@ export default function OccupancyChart({
         {/* Y-axis labels */}
         {showYAxis && !compact && (
           <View style={styles.yAxis}>
-            {yLabels.map((val) => (
+            {Y_LABELS.map((val) => (
               <Text
                 key={val}
                 style={[styles.yLabel, { color: colors.textTertiary }]}
@@ -196,7 +283,7 @@ export default function OccupancyChart({
         {/* Grid + Bars */}
         <View style={styles.barsContainer}>
           {!compact &&
-            [75, 50, 25].map((pct) => (
+            GRID_LINES.map((pct) => (
               <View
                 key={pct}
                 style={[
@@ -218,49 +305,18 @@ export default function OccupancyChart({
                 colors.primary
               );
               return (
-                <Pressable
+                <BarColumn
                   key={`${point.label}-${idx}`}
-                  onPress={!compact ? () => setSelectedIdx(idx) : undefined}
-                  onHoverIn={
-                    !compact && Platform.OS === 'web'
-                      ? () => setSelectedIdx(idx)
-                      : undefined
-                  }
-                  style={styles.barColumn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${point.label}, kepadatan ${point.value} persen`}
-                >
-                  {!compact && isSelected && (
-                    <Text style={[styles.valueLabel, { color }]}>
-                      {point.value}%
-                    </Text>
-                  )}
-                  <View
-                    style={[styles.barTrack, { height: chartMaxHeight }]}
-                  >
-                    <AnimatedBar
-                      value={point.value}
-                      maxHeight={chartMaxHeight}
-                      color={color}
-                      delay={idx * 35}
-                      isActive={isSelected}
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.xLabel,
-                      { color: colors.textTertiary },
-                      (point.highlight || isSelected) && [
-                        styles.xLabelHighlight,
-                        { color: colors.primary },
-                      ],
-                      compact && styles.xLabelCompact,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {point.label}
-                  </Text>
-                </Pressable>
+                  point={point}
+                  idx={idx}
+                  isSelected={isSelected}
+                  color={color}
+                  chartMaxHeight={chartMaxHeight}
+                  compact={compact}
+                  textTertiary={colors.textTertiary}
+                  primaryColor={colors.primary}
+                  onSelect={handleSelectBar}
+                />
               );
             })}
           </View>
@@ -270,23 +326,20 @@ export default function OccupancyChart({
       {/* Legend */}
       {!compact && (
         <View style={styles.legend}>
-          {[
-            { label: 'Tersedia', color: Colors.success },
-            { label: 'Ramai', color: Colors.warning },
-            { label: 'Penuh', color: Colors.danger },
-            { label: 'Terpilih', color: colors.primary },
-          ].map((item) => (
-            <View key={item.label} style={styles.legendItem}>
-              <View
-                style={[styles.legendDot, { backgroundColor: item.color }]}
-              />
-              <Text
-                style={[styles.legendLabel, { color: colors.textSecondary }]}
-              >
-                {item.label}
-              </Text>
-            </View>
-          ))}
+          {[...LEGEND_ITEMS, { label: 'Terpilih', color: colors.primary }].map(
+            (item) => (
+              <View key={item.label} style={styles.legendItem}>
+                <View
+                  style={[styles.legendDot, { backgroundColor: item.color }]}
+                />
+                <Text
+                  style={[styles.legendLabel, { color: colors.textSecondary }]}
+                >
+                  {item.label}
+                </Text>
+              </View>
+            )
+          )}
         </View>
       )}
     </View>
@@ -431,3 +484,5 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
 });
+
+export default React.memo(OccupancyChart);

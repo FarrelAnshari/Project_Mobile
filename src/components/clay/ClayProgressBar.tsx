@@ -6,7 +6,7 @@
  * melebar kenyal (spring) dan efek kilau lembut di bagian atas bar.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   LayoutChangeEvent,
   StyleProp,
@@ -16,6 +16,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -40,7 +41,7 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-export default function ClayProgressBar({
+function ClayProgressBar({
   percent,
   height = 10,
   showLabel = false,
@@ -54,31 +55,42 @@ export default function ClayProgressBar({
   const clamped = Math.max(0, Math.min(100, percent));
   const barColor = color ?? getOccupancyBarColor(clamped);
 
-  const [trackWidth, setTrackWidth] = useState(0);
-  const fillWidth = useSharedValue(0);
+  const trackWidth = useSharedValue(0);
+  const progress = useSharedValue(reducedMotion ? clamped / 100 : 0);
 
   useEffect(() => {
-    if (trackWidth <= 0) return;
-    const target = (clamped / 100) * trackWidth;
+    const target = clamped / 100;
     if (reducedMotion) {
-      fillWidth.value = target;
+      progress.value = target;
       return;
     }
-    fillWidth.value = withSpring(target, MotionTokens.springFluid);
-  }, [clamped, fillWidth, reducedMotion, trackWidth]);
+    progress.value = withSpring(target, MotionTokens.springFluid);
+    return () => {
+      cancelAnimation(progress);
+    };
+  }, [clamped, progress, reducedMotion]);
 
-  const handleLayout = (e: LayoutChangeEvent) => {
-    const w = e.nativeEvent.layout.width;
-    if (Math.abs(w - trackWidth) > 0.5) {
-      setTrackWidth(w);
-    }
-  };
+  const handleLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const w = e.nativeEvent.layout.width;
+      if (w > 0 && Math.abs(w - trackWidth.value) > 0.5) {
+        trackWidth.value = w;
+      }
+    },
+    [trackWidth]
+  );
 
-  const fillStyle = useAnimatedStyle(() => ({
-    width: fillWidth.value,
-  }));
+  const fillStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, progress.value));
+    const w = trackWidth.value;
+    const translateX = w > 0 ? -((1 - p) * w) / 2 : 0;
+    return {
+      opacity: w > 0 ? 1 : 0,
+      transform: [{ translateX }, { scaleX: p }],
+    };
+  });
 
-  const insetShadow = getClayShadow('input', isDark);
+  const insetShadow = useMemo(() => getClayShadow('input', isDark), [isDark]);
 
   return (
     <View
@@ -142,6 +154,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: {
+    width: '100%',
     position: 'relative',
     overflow: 'hidden',
   },
@@ -159,3 +172,5 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 });
+
+export default React.memo(ClayProgressBar);

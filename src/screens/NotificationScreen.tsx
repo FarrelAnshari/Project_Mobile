@@ -3,7 +3,7 @@
  * Screen: NotificationScreen (Pusat Pengaturan & Uji Notifikasi PARKIN)
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -146,20 +146,30 @@ export default function NotificationScreen() {
   const [delaySeconds, setDelaySeconds] = useState<number>(5);
   const [customDelayText, setCustomDelayText] = useState<string>('5');
   const [copiedToken, setCopiedToken] = useState<boolean>(false);
+  const isMountedRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    isMountedRef.current = true;
     markAllRead();
+    return () => {
+      isMountedRef.current = false;
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
   }, [markAllRead]);
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(tabs)' as any);
     }
-  };
+  }, [router]);
 
-  const handleCopyToken = async () => {
+  const handleCopyToken = useCallback(async () => {
     if (!pushToken) return;
     if (
       Platform.OS === 'web' &&
@@ -168,16 +178,21 @@ export default function NotificationScreen() {
     ) {
       try {
         await navigator.clipboard.writeText(pushToken);
+        if (!isMountedRef.current) return;
         setCopiedToken(true);
         toast.success('Push Token disalin ke clipboard.');
-        setTimeout(() => setCopiedToken(false), 2000);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => {
+          copyTimerRef.current = null;
+          if (isMountedRef.current) setCopiedToken(false);
+        }, 2000);
         return;
       } catch {
         // Fallback ke Alert di bawah
       }
     }
     Alert.alert('Push Token Perangkat', pushToken);
-  };
+  }, [pushToken, toast]);
 
   const handleApplyTemplate = (tpl: QuickTemplate) => {
     setTitleInput(tpl.title);

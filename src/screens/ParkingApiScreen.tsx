@@ -5,13 +5,14 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  FlatList,
   Modal,
+  Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -132,7 +133,7 @@ interface TodoItemCardProps {
   onDelete: (id: number) => void;
 }
 
-function TodoItemCard({
+const TodoItemCard = React.memo(function TodoItemCard({
   todo,
   isPatching,
   isDeleting,
@@ -255,7 +256,7 @@ function TodoItemCard({
       </TouchableOpacity>
     </View>
   );
-}
+});
 
 // ============================================================
 // Sub-komponen: AreaCard
@@ -268,7 +269,12 @@ interface AreaCardProps {
   onCheckin: (area: ApiParkingArea) => void;
 }
 
-function AreaCard({ area, isPatching, onPatch, onCheckin }: AreaCardProps) {
+const AreaCard = React.memo(function AreaCard({
+  area,
+  isPatching,
+  onPatch,
+  onCheckin,
+}: AreaCardProps) {
   const { colors } = useTheme();
   const sColor =
     area.status === 'AVAILABLE'
@@ -378,7 +384,7 @@ function AreaCard({ area, isPatching, onPatch, onCheckin }: AreaCardProps) {
       </View>
     </View>
   );
-}
+});
 
 // ============================================================
 // Main Screen: ParkingApiScreen
@@ -545,7 +551,7 @@ export default function ParkingApiScreen() {
   }, [loadAllData]);
 
   // POST: Tambah tugas baru ke JSONPlaceholder
-  const handleAddTodo = async () => {
+  const handleAddTodo = useCallback(async () => {
     const trimmed = newTodoTitle.trim();
     if (!trimmed) {
       toast.warning('Tuliskan judul tugas terlebih dahulu.', { title: 'Input Kosong' });
@@ -591,10 +597,10 @@ export default function ParkingApiScreen() {
     } finally {
       setIsPosting(false);
     }
-  };
+  }, [newTodoTitle, toast]);
 
   // PATCH: Toggle status selesai tugas ke JSONPlaceholder
-  const handleToggleTodo = async (todo: ParkingTodo) => {
+  const handleToggleTodo = useCallback(async (todo: ParkingTodo) => {
     const nextCompleted = !todo.completed;
     setPatchingIds((prev) => new Set(prev).add(todo.id));
 
@@ -631,10 +637,10 @@ export default function ParkingApiScreen() {
         return next;
       });
     }
-  };
+  }, [toast]);
 
   // DELETE: Hapus tugas dari JSONPlaceholder & state lokal
-  const handleDeleteTodo = async (id: number) => {
+  const handleDeleteTodo = useCallback(async (id: number) => {
     setDeletingIds((prev) => new Set(prev).add(id));
     try {
       const targetId = id > 200 ? 1 : id;
@@ -656,10 +662,10 @@ export default function ParkingApiScreen() {
         return next;
       });
     }
-  };
+  }, [toast]);
 
   // Update status area parkir (coba API lokal dulu, lalu fallback update state)
-  const handlePatchAreaStatus = async (area: ApiParkingArea) => {
+  const handlePatchAreaStatus = useCallback(async (area: ApiParkingArea) => {
     setPatchingIds((prev) => new Set(prev).add(area.id));
     const nextStatus: ApiParkingArea['status'] =
       area.status === 'AVAILABLE' ? 'BUSY' : area.status === 'BUSY' ? 'FULL' : 'AVAILABLE';
@@ -712,10 +718,10 @@ export default function ParkingApiScreen() {
         return next;
       });
     }
-  };
+  }, [toast]);
 
   // Check-in Parkir (coba API lokal dulu, lalu fallback update state + masukkan ke daftar tugas)
-  const handleConfirmCheckin = async () => {
+  const handleConfirmCheckin = useCallback(async () => {
     if (!selectedArea) return;
     const plate = plateNumber.trim().toUpperCase();
     if (!plate) {
@@ -773,15 +779,213 @@ export default function ParkingApiScreen() {
       clearTimeout(timeoutId);
       setIsPosting(false);
     }
-  };
+  }, [plateNumber, selectedArea, toast, vehicleType]);
 
-  const handleGoBack = () => {
+  const handleOpenCheckin = useCallback((a: ApiParkingArea) => {
+    setSelectedArea(a);
+    setShowCheckinModal(true);
+  }, []);
+
+  const handleGoBack = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(tabs)' as any);
     }
-  };
+  }, [router]);
+
+  const handleRefresh = useCallback(() => {
+    loadAllData(true);
+  }, [loadAllData]);
+
+  const handleInitialRetry = useCallback(() => {
+    loadAllData(false);
+  }, [loadAllData]);
+
+  const completedCount = useMemo(
+    () => todos.filter((t) => t.completed).length,
+    [todos]
+  );
+
+  const todoKeyExtractor = useCallback((item: ParkingTodo) => String(item.id), []);
+  const areaKeyExtractor = useCallback((item: ApiParkingArea) => item.id, []);
+
+  const renderTodoItem = useCallback(
+    ({ item }: { item: ParkingTodo }) => (
+      <TodoItemCard
+        todo={item}
+        isPatching={patchingIds.has(item.id)}
+        isDeleting={deletingIds.has(item.id)}
+        onToggle={handleToggleTodo}
+        onDelete={handleDeleteTodo}
+      />
+    ),
+    [deletingIds, handleDeleteTodo, handleToggleTodo, patchingIds]
+  );
+
+  const renderAreaItem = useCallback(
+    ({ item }: { item: ApiParkingArea }) => (
+      <AreaCard
+        area={item}
+        isPatching={patchingIds.has(item.id)}
+        onPatch={handlePatchAreaStatus}
+        onCheckin={handleOpenCheckin}
+      />
+    ),
+    [handleOpenCheckin, handlePatchAreaStatus, patchingIds]
+  );
+
+  const listContentStyle = useMemo(
+    () => [styles.scrollContent, { paddingBottom: insets.bottom + 30 }],
+    [insets.bottom]
+  );
+
+  const todosListHeader = useMemo(
+    () => (
+      <>
+        {lastUpdated ? (
+          <Text style={[styles.lastUpdateText, { color: colors.textTertiary }]}>
+            Terakhir diperbarui: {lastUpdated} (Tarik layar untuk refresh)
+          </Text>
+        ) : null}
+
+        {errorMsg && (
+          <View
+            style={[
+              styles.inlineErrorCard,
+              { backgroundColor: colors.dangerBg, borderColor: colors.danger },
+            ]}
+          >
+            <Ionicons name="cloud-offline-outline" size={28} color={colors.danger} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.errorTitle, { color: colors.danger }]}>
+                Gagal Memuat Tugas
+              </Text>
+              <Text style={[styles.errorSubtitle, { color: colors.textSecondary }]}>
+                {errorMsg}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.retryBtnSmall, { backgroundColor: colors.primary }]}
+              onPress={handleInitialRetry}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="refresh" size={15} color="#fff" />
+              <Text style={styles.retryBtnTxt}>Coba Lagi</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <View
+          style={[
+            styles.addTodoBox,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.sectionHeaderTitle, { color: colors.textPrimary }]}>
+            Tambah Tugas Operasional
+          </Text>
+          <View style={styles.inputRow}>
+            <TextInput
+              style={[
+                styles.inputField,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.textPrimary,
+                },
+              ]}
+              placeholder="Contoh: Cek slot parkir gedung utama..."
+              placeholderTextColor={colors.textTertiary}
+              value={newTodoTitle}
+              onChangeText={setNewTodoTitle}
+              onSubmitEditing={handleAddTodo}
+              returnKeyType="done"
+            />
+            <TouchableOpacity
+              style={[
+                styles.addBtn,
+                { backgroundColor: colors.primary, opacity: isPosting ? 0.7 : 1 },
+              ]}
+              onPress={handleAddTodo}
+              disabled={isPosting}
+              activeOpacity={0.8}
+            >
+              {isPosting ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="add" size={18} color="#fff" />
+                  <Text style={styles.addBtnTxt}>Tambah</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.listHeaderRow}>
+          <Text style={[styles.sectionHeaderTitle, { color: colors.textPrimary }]}>
+            Daftar Tugas Parkir ({completedCount}/{todos.length} Selesai)
+          </Text>
+          <Text style={[styles.listHeaderSubtitle, { color: colors.textSecondary }]}>
+            Klik centang untuk tandai selesai
+          </Text>
+        </View>
+      </>
+    ),
+    [
+      colors.background,
+      colors.border,
+      colors.danger,
+      colors.dangerBg,
+      colors.primary,
+      colors.surface,
+      colors.textPrimary,
+      colors.textSecondary,
+      colors.textTertiary,
+      completedCount,
+      errorMsg,
+      handleAddTodo,
+      handleInitialRetry,
+      isPosting,
+      lastUpdated,
+      newTodoTitle,
+      todos.length,
+    ]
+  );
+
+  const areasListHeader = useMemo(
+    () => (
+      <>
+        {lastUpdated ? (
+          <Text style={[styles.lastUpdateText, { color: colors.textTertiary }]}>
+            Terakhir diperbarui: {lastUpdated} (Tarik layar untuk refresh)
+          </Text>
+        ) : null}
+        <View style={styles.listHeaderRow}>
+          <Text style={[styles.sectionHeaderTitle, { color: colors.textPrimary }]}>
+            Status Area Parkir ({areas.length})
+          </Text>
+          <Text style={[styles.listHeaderSubtitle, { color: colors.textSecondary }]}>
+            Tekan Ganti Status untuk memperbarui kondisi area
+          </Text>
+        </View>
+      </>
+    ),
+    [areas.length, colors.textPrimary, colors.textSecondary, colors.textTertiary, lastUpdated]
+  );
+
+  const todosListEmpty = useMemo(
+    () => (
+      <View style={styles.emptyList}>
+        <Ionicons name="clipboard-outline" size={40} color={colors.textTertiary} />
+        <Text style={[styles.emptyListTxt, { color: colors.textSecondary }]}>
+          Belum ada tugas operasional.
+        </Text>
+      </View>
+    ),
+    [colors.textSecondary, colors.textTertiary]
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
@@ -818,7 +1022,7 @@ export default function ParkingApiScreen() {
             styles.headerBtn,
             { backgroundColor: colors.background, borderColor: colors.border },
           ]}
-          onPress={() => loadAllData(true)}
+          onPress={handleRefresh}
           disabled={isRefreshing || isInitialLoading}
           activeOpacity={0.7}
           accessibilityLabel="Muat ulang data"
@@ -893,7 +1097,7 @@ export default function ParkingApiScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* LOADING STATE */}
+      {/* LOADING STATE & TAB LISTS */}
       {isInitialLoading ? (
         <View style={styles.centerLoadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -904,289 +1108,185 @@ export default function ParkingApiScreen() {
             Mengambil daftar tugas & status area parkir
           </Text>
         </View>
-      ) : (
-        <ScrollView
+      ) : activeTab === 'todos' ? (
+        <FlatList<ParkingTodo>
+          key="todos-list"
           style={styles.scrollView}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
+          data={todos}
+          keyExtractor={todoKeyExtractor}
+          renderItem={renderTodoItem}
+          contentContainerStyle={listContentStyle}
+          ListHeaderComponent={todosListHeader}
+          ListEmptyComponent={todosListEmpty}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={6}
+          maxToRenderPerBatch={5}
+          windowSize={5}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews={Platform.OS !== 'web'}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
-              onRefresh={() => loadAllData(true)}
+              onRefresh={handleRefresh}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
           }
-        >
-          {lastUpdated ? (
-            <Text style={[styles.lastUpdateText, { color: colors.textTertiary }]}>
-              Terakhir diperbarui: {lastUpdated} (Tarik layar untuk refresh)
-            </Text>
-          ) : null}
+        />
+      ) : (
+        <FlatList<ApiParkingArea>
+          key="areas-list"
+          style={styles.scrollView}
+          data={areas}
+          keyExtractor={areaKeyExtractor}
+          renderItem={renderAreaItem}
+          contentContainerStyle={listContentStyle}
+          ListHeaderComponent={areasListHeader}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={5}
+          windowSize={5}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews={Platform.OS !== 'web'}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+            />
+          }
+        />
+      )}
 
-          {/* INLINE ERROR CARD (Tidak menutupi header atau tab) */}
-          {errorMsg && activeTab === 'todos' && (
-            <View
-              style={[
-                styles.inlineErrorCard,
-                { backgroundColor: colors.dangerBg, borderColor: colors.danger },
-              ]}
-            >
-              <Ionicons name="cloud-offline-outline" size={28} color={colors.danger} />
+      {/* MODAL POPUP CHECK-IN PARKIR (lazy-mount saat dibuka) */}
+      {showCheckinModal && !!selectedArea && (
+        <Modal
+          visible={true}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowCheckinModal(false)}
+        >
+        <View style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <View
+                style={[
+                  styles.modalHeaderIcon,
+                  { backgroundColor: colors.primary + '1A' },
+                ]}
+              >
+                <Ionicons name="car-outline" size={20} color={colors.primary} />
+              </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.errorTitle, { color: colors.danger }]}>
-                  Gagal Memuat Tugas
+                <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+                  Check-in Parkir
                 </Text>
-                <Text style={[styles.errorSubtitle, { color: colors.textSecondary }]}>
-                  {errorMsg}
+                <Text style={[styles.modalAreaName, { color: colors.primary }]}>
+                  {selectedArea?.name}
                 </Text>
               </View>
               <TouchableOpacity
-                style={[styles.retryBtnSmall, { backgroundColor: colors.primary }]}
-                onPress={() => loadAllData(false)}
-                activeOpacity={0.8}
+                onPress={() => setShowCheckinModal(false)}
+                style={styles.modalCloseBtn}
               >
-                <Ionicons name="refresh" size={15} color="#fff" />
-                <Text style={styles.retryBtnTxt}>Coba Lagi</Text>
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-          )}
 
-          {/* TAB 1: TODO LIST TUGAS */}
-          {activeTab === 'todos' && (
-            <View>
-              <View
-                style={[
-                  styles.addTodoBox,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.sectionHeaderTitle, { color: colors.textPrimary }]}>
-                  Tambah Tugas Operasional
-                </Text>
-                <View style={styles.inputRow}>
-                  <TextInput
-                    style={[
-                      styles.inputField,
-                      {
-                        backgroundColor: colors.background,
-                        borderColor: colors.border,
-                        color: colors.textPrimary,
-                      },
-                    ]}
-                    placeholder="Contoh: Cek slot parkir gedung utama..."
-                    placeholderTextColor={colors.textTertiary}
-                    value={newTodoTitle}
-                    onChangeText={setNewTodoTitle}
-                    onSubmitEditing={handleAddTodo}
-                    returnKeyType="done"
-                  />
-                  <TouchableOpacity
-                    style={[
-                      styles.addBtn,
-                      { backgroundColor: colors.primary, opacity: isPosting ? 0.7 : 1 },
-                    ]}
-                    onPress={handleAddTodo}
-                    disabled={isPosting}
-                    activeOpacity={0.8}
-                  >
-                    {isPosting ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <>
-                        <Ionicons name="add" size={18} color="#fff" />
-                        <Text style={styles.addBtnTxt}>Tambah</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <View style={styles.listHeaderRow}>
-                <Text style={[styles.sectionHeaderTitle, { color: colors.textPrimary }]}>
-                  Daftar Tugas Parkir ({todos.filter((t) => t.completed).length}/{todos.length} Selesai)
-                </Text>
-                <Text style={[styles.listHeaderSubtitle, { color: colors.textSecondary }]}>
-                  Klik centang untuk tandai selesai
-                </Text>
-              </View>
-
-              {todos.length === 0 ? (
-                <View style={styles.emptyList}>
-                  <Ionicons name="clipboard-outline" size={40} color={colors.textTertiary} />
-                  <Text style={[styles.emptyListTxt, { color: colors.textSecondary }]}>
-                    Belum ada tugas operasional.
-                  </Text>
-                </View>
-              ) : (
-                todos.map((todo) => (
-                  <TodoItemCard
-                    key={todo.id}
-                    todo={todo}
-                    isPatching={patchingIds.has(todo.id)}
-                    isDeleting={deletingIds.has(todo.id)}
-                    onToggle={handleToggleTodo}
-                    onDelete={handleDeleteTodo}
-                  />
-                ))
-              )}
-            </View>
-          )}
-
-          {/* TAB 2: AREA PARKIR */}
-          {activeTab === 'areas' && (
-            <View>
-              <View style={styles.listHeaderRow}>
-                <Text style={[styles.sectionHeaderTitle, { color: colors.textPrimary }]}>
-                  Status Area Parkir ({areas.length})
-                </Text>
-                <Text style={[styles.listHeaderSubtitle, { color: colors.textSecondary }]}>
-                  Tekan Ganti Status untuk memperbarui kondisi area
-                </Text>
-              </View>
-
-              {areas.map((area) => (
-                <AreaCard
-                  key={area.id}
-                  area={area}
-                  isPatching={patchingIds.has(area.id)}
-                  onPatch={handlePatchAreaStatus}
-                  onCheckin={(a) => {
-                    setSelectedArea(a);
-                    setShowCheckinModal(true);
-                  }}
-                />
-              ))}
-            </View>
-          )}
-
-          {/* MODAL POPUP CHECK-IN PARKIR */}
-          <Modal
-            visible={showCheckinModal && !!selectedArea}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setShowCheckinModal(false)}
-          >
-            <View style={styles.modalOverlay}>
-              <View
-                style={[
-                  styles.modalCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.modalHeader}>
-                  <View
-                    style={[
-                      styles.modalHeaderIcon,
-                      { backgroundColor: colors.primary + '1A' },
-                    ]}
-                  >
-                    <Ionicons name="car-outline" size={20} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-                      Check-in Parkir
-                    </Text>
-                    <Text style={[styles.modalAreaName, { color: colors.primary }]}>
-                      {selectedArea?.name}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setShowCheckinModal(false)}
-                    style={styles.modalCloseBtn}
-                  >
-                    <Ionicons name="close" size={20} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  Pilih Jenis Kendaraan:
-                </Text>
-                <View style={styles.toggleRow}>
-                  {(['MOTOR', 'MOBIL'] as const).map((type) => (
-                    <TouchableOpacity
-                      key={type}
-                      style={[
-                        styles.toggleBtn,
-                        {
-                          backgroundColor:
-                            vehicleType === type ? colors.primary : colors.background,
-                          borderColor:
-                            vehicleType === type ? colors.primary : colors.border,
-                        },
-                      ]}
-                      onPress={() => setVehicleType(type)}
-                    >
-                      <Ionicons
-                        name={type === 'MOTOR' ? 'bicycle-outline' : 'car-outline'}
-                        size={16}
-                        color={vehicleType === type ? '#fff' : colors.textSecondary}
-                      />
-                      <Text
-                        style={[
-                          styles.toggleBtnTxt,
-                          {
-                            color: vehicleType === type ? '#fff' : colors.textSecondary,
-                            fontWeight: vehicleType === type ? '700' : '600',
-                          },
-                        ]}
-                      >
-                        {type}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  Nomor Plat Kendaraan:
-                </Text>
-                <TextInput
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              Pilih Jenis Kendaraan:
+            </Text>
+            <View style={styles.toggleRow}>
+              {(['MOTOR', 'MOBIL'] as const).map((type) => (
+                <TouchableOpacity
+                  key={type}
                   style={[
-                    styles.modalInput,
+                    styles.toggleBtn,
                     {
-                      backgroundColor: colors.background,
-                      borderColor: colors.border,
-                      color: colors.textPrimary,
+                      backgroundColor:
+                        vehicleType === type ? colors.primary : colors.background,
+                      borderColor:
+                        vehicleType === type ? colors.primary : colors.border,
                     },
                   ]}
-                  placeholder="Contoh: B 1234 ABC"
-                  placeholderTextColor={colors.textTertiary}
-                  value={plateNumber}
-                  onChangeText={setPlateNumber}
-                  autoCapitalize="characters"
-                />
-
-                <View style={styles.modalActions}>
-                  <TouchableOpacity
+                  onPress={() => setVehicleType(type)}
+                >
+                  <Ionicons
+                    name={type === 'MOTOR' ? 'bicycle-outline' : 'car-outline'}
+                    size={16}
+                    color={vehicleType === type ? '#fff' : colors.textSecondary}
+                  />
+                  <Text
                     style={[
-                      styles.cancelBtn,
-                      { backgroundColor: colors.background, borderColor: colors.border },
+                      styles.toggleBtnTxt,
+                      {
+                        color: vehicleType === type ? '#fff' : colors.textSecondary,
+                        fontWeight: vehicleType === type ? '700' : '600',
+                      },
                     ]}
-                    onPress={() => setShowCheckinModal(false)}
                   >
-                    <Text style={[styles.cancelBtnTxt, { color: colors.textSecondary }]}>
-                      Batal
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.confirmBtn, { backgroundColor: colors.primary }]}
-                    onPress={handleConfirmCheckin}
-                    disabled={isPosting}
-                  >
-                    {isPosting ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <>
-                        <Ionicons name="checkmark-circle" size={15} color="#fff" />
-                        <Text style={styles.confirmBtnTxt}>Konfirmasi Check-in</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
+                    {type}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
-          </Modal>
-        </ScrollView>
+
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              Nomor Plat Kendaraan:
+            </Text>
+            <TextInput
+              style={[
+                styles.modalInput,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.textPrimary,
+                },
+              ]}
+              placeholder="Contoh: B 1234 ABC"
+              placeholderTextColor={colors.textTertiary}
+              value={plateNumber}
+              onChangeText={setPlateNumber}
+              autoCapitalize="characters"
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  { backgroundColor: colors.background, borderColor: colors.border },
+                ]}
+                onPress={() => setShowCheckinModal(false)}
+              >
+                <Text style={[styles.cancelBtnTxt, { color: colors.textSecondary }]}>
+                  Batal
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmBtn, { backgroundColor: colors.primary }]}
+                onPress={handleConfirmCheckin}
+                disabled={isPosting}
+              >
+                {isPosting ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle" size={15} color="#fff" />
+                    <Text style={styles.confirmBtnTxt}>Konfirmasi Check-in</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       )}
     </View>
   );

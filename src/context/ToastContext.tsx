@@ -19,6 +19,7 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useMemo,
   ReactNode,
 } from 'react';
 import {
@@ -30,6 +31,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
   withTiming,
@@ -113,7 +115,7 @@ const TOAST_CONFIGS: Record<ToastType, { icon: string; color: string; bg: string
 // Single Toast Item Component
 // ============================================================
 
-function ToastItem({
+const ToastItem = React.memo(function ToastItem({
   toast,
   onDismiss,
 }: {
@@ -147,7 +149,12 @@ function ToastItem({
       dismiss();
     }, duration);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimation(translateY);
+      cancelAnimation(opacity);
+      cancelAnimation(scale);
+    };
   }, [dismiss, opacity, scale, toast.duration, translateY]);
 
   const animStyle = useAnimatedStyle(() => ({
@@ -229,7 +236,7 @@ function ToastItem({
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
 // ============================================================
 // Global reference — allows calling toast from outside React
@@ -237,7 +244,7 @@ function ToastItem({
 
 let _showToast: ((config: Omit<ToastConfig, 'id'>) => void) | null = null;
 
-function ToastContainer() {
+const ToastContainer = React.memo(function ToastContainer() {
   const [toasts, setToasts] = useState<ToastConfig[]>([]);
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
@@ -272,7 +279,7 @@ function ToastContainer() {
       ))}
     </View>
   );
-}
+});
 
 // ============================================================
 // Provider
@@ -283,13 +290,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     _showToast?.(config);
   }, []);
 
-  const value: ToastContextValue = {
-    show,
-    success: (message, options) => show({ type: 'success', message, ...options }),
-    error: (message, options) => show({ type: 'error', message, ...options }),
-    warning: (message, options) => show({ type: 'warning', message, ...options }),
-    info: (message, options) => show({ type: 'info', message, ...options }),
-  };
+  const value = useMemo<ToastContextValue>(
+    () => ({
+      show,
+      success: (message, options) => show({ type: 'success', message, ...options }),
+      error: (message, options) => show({ type: 'error', message, ...options }),
+      warning: (message, options) => show({ type: 'warning', message, ...options }),
+      info: (message, options) => show({ type: 'info', message, ...options }),
+    }),
+    [show]
+  );
 
   return (
     <ToastContext.Provider value={value}>

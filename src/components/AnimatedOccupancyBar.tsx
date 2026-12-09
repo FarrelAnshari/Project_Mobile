@@ -6,7 +6,7 @@
  * dan kilau highlight di sisi atas bar.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   LayoutChangeEvent,
   StyleProp,
@@ -16,6 +16,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -52,33 +53,44 @@ function AnimatedOccupancyBar({
   const clampedPercent = Math.max(0, Math.min(100, percent));
   const barColor = getOccupancyBarColor(clampedPercent);
 
-  const [trackWidth, setTrackWidth] = useState(0);
-  const fillWidth = useSharedValue(0);
+  const trackWidth = useSharedValue(0);
+  const progress = useSharedValue(reducedMotion ? clampedPercent / 100 : 0);
 
   useEffect(() => {
-    if (trackWidth <= 0) return;
-    const targetWidth = (clampedPercent / 100) * trackWidth;
+    const target = clampedPercent / 100;
 
     if (reducedMotion) {
-      fillWidth.value = targetWidth;
+      progress.value = target;
       return;
     }
 
-    fillWidth.value = withSpring(targetWidth, MotionTokens.springFluid);
-  }, [clampedPercent, trackWidth, reducedMotion, fillWidth]);
+    progress.value = withSpring(target, MotionTokens.springFluid);
+    return () => {
+      cancelAnimation(progress);
+    };
+  }, [clampedPercent, progress, reducedMotion]);
 
-  const handleTrackLayout = (e: LayoutChangeEvent) => {
-    const nextWidth = e.nativeEvent.layout.width;
-    if (Math.abs(nextWidth - trackWidth) > 0.5) {
-      setTrackWidth(nextWidth);
-    }
-  };
+  const handleTrackLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const nextWidth = e.nativeEvent.layout.width;
+      if (nextWidth > 0 && Math.abs(nextWidth - trackWidth.value) > 0.5) {
+        trackWidth.value = nextWidth;
+      }
+    },
+    [trackWidth]
+  );
 
-  const fillAnimStyle = useAnimatedStyle(() => ({
-    width: fillWidth.value,
-  }));
+  const fillAnimStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, progress.value));
+    const w = trackWidth.value;
+    const translateX = w > 0 ? -((1 - p) * w) / 2 : 0;
+    return {
+      opacity: w > 0 ? 1 : 0,
+      transform: [{ translateX }, { scaleX: p }],
+    };
+  });
 
-  const insetShadow = getClayShadow('input', isDark);
+  const insetShadow = useMemo(() => getClayShadow('input', isDark), [isDark]);
 
   return (
     <View
@@ -145,6 +157,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: {
+    width: '100%',
     position: 'relative',
     overflow: 'hidden',
     shadowOffset: { width: 0, height: 2 },

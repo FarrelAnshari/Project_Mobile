@@ -17,28 +17,18 @@
  */
 
 import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import { StyleProp, View, ViewStyle } from 'react-native';
 
 interface Props {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Jenis transisi. Default: 'fadeInUp' */
+  /** Jenis transisi. Dipertahankan untuk kompatibilitas API */
   type?: 'fadeInUp' | 'fadeInDown';
   duration?: number;
 }
 
-export default function AnimatedPageTransition({
-  children,
-  style,
-  duration = 400,
-}: Props) {
-  return (
-    <Animated.View
-      style={[{ flex: 1 }, style]}
-      entering={FadeInUp.duration(duration).springify().damping(20).stiffness(180)}
-    >
-      {children}
-    </Animated.View>
-  );
+function AnimatedPageTransition({ children, style }: Props) {
+  return <View style={[{ flex: 1 }, style]}>{children}</View>;
 }
+
+export default React.memo(AnimatedPageTransition);

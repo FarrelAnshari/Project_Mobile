@@ -7,7 +7,7 @@
  */
 
 import * as Haptics from 'expo-haptics';
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
   AccessibilityState,
   Platform,
@@ -16,6 +16,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -41,7 +42,7 @@ interface Props {
   accessibilityState?: AccessibilityState;
 }
 
-export default function AnimatedPressable({
+function AnimatedPressable({
   children,
   onPress,
   onLongPress,
@@ -54,48 +55,52 @@ export default function AnimatedPressable({
   accessibilityState,
 }: Props) {
   const reducedMotion = useReducedMotion();
-  const scale = useSharedValue(1);
-  const translateY = useSharedValue(0);
-  const opacity = useSharedValue(1);
+  const pressed = useSharedValue(0);
 
-  const handlePressIn = () => {
+  useEffect(() => {
+    return () => {
+      cancelAnimation(pressed);
+    };
+  }, [pressed]);
+
+  const handlePressIn = useCallback(() => {
     if (reducedMotion) return;
-    scale.value = withSpring(pressScale, MotionTokens.springSnappy);
-    translateY.value = withSpring(0, MotionTokens.springSnappy);
-    opacity.value = withSpring(0.86, MotionTokens.springSnappy);
-  };
+    pressed.value = withSpring(1, MotionTokens.springSnappy);
+  }, [pressed, reducedMotion]);
 
-  const handlePressOut = () => {
+  const handlePressOut = useCallback(() => {
     if (reducedMotion) return;
-    scale.value = withSpring(1, MotionTokens.springFluid);
-    translateY.value = withSpring(0, MotionTokens.springFluid);
-    opacity.value = withSpring(1, MotionTokens.springFluid);
-  };
+    pressed.value = withSpring(0, MotionTokens.springFluid);
+  }, [pressed, reducedMotion]);
 
-  const handleHoverIn = () => {
+  const handleHoverIn = useCallback(() => {
     if (disabled || reducedMotion) return;
-    scale.value = withSpring(1.015, MotionTokens.springSnappy);
-    translateY.value = withSpring(-1.5, MotionTokens.springSnappy);
-  };
+    pressed.value = withSpring(-0.25, MotionTokens.springSnappy);
+  }, [disabled, pressed, reducedMotion]);
 
-  const handleHoverOut = () => {
+  const handleHoverOut = useCallback(() => {
     if (reducedMotion) return;
-    scale.value = withSpring(1, MotionTokens.springFluid);
-    translateY.value = withSpring(0, MotionTokens.springFluid);
-  };
+    pressed.value = withSpring(0, MotionTokens.springFluid);
+  }, [pressed, reducedMotion]);
 
-  const handlePress = () => {
+  const handlePress = useCallback(() => {
     if (disabled) return;
     if (haptic && Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
     onPress?.();
-  };
+  }, [disabled, haptic, onPress]);
 
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }, { translateY: translateY.value }],
-    opacity: opacity.value,
-  }));
+  const animStyle = useAnimatedStyle(() => {
+    const p = pressed.value;
+    const scale =
+      p >= 0 ? 1 - p * (1 - pressScale) : 1 + Math.abs(p) * 0.06;
+    const opacity = p > 0 ? 1 - p * 0.14 : 1;
+    return {
+      transform: [{ scale }],
+      opacity,
+    };
+  });
 
   return (
     <ReanimatedPressable
@@ -115,3 +120,5 @@ export default function AnimatedPressable({
     </ReanimatedPressable>
   );
 }
+
+export default React.memo(AnimatedPressable);

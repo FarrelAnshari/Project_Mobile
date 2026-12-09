@@ -11,6 +11,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Platform, SafeAreaView } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
   withTiming,
@@ -22,7 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { BorderRadius, Colors, FontSize, FontWeight, Shadow } from '../constants/theme';
 
-export default function OfflineBanner() {
+function OfflineBanner() {
   const { isOffline, wasOffline, clearWasOffline } = useOnlineStatus();
   const [visible, setVisible] = useState(false);
 
@@ -55,7 +56,11 @@ export default function OfflineBanner() {
         });
       }, 2500);
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        cancelAnimation(translateY);
+        cancelAnimation(opacity);
+      };
     } else {
       // Normal online state
       translateY.value = withTiming(-80, { duration: 250 });
@@ -65,6 +70,11 @@ export default function OfflineBanner() {
         }
       });
     }
+
+    return () => {
+      cancelAnimation(translateY);
+      cancelAnimation(opacity);
+    };
   }, [isOffline, wasOffline, clearWasOffline, opacity, translateY]);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -146,3 +156,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 });
+
+export default React.memo(OfflineBanner);

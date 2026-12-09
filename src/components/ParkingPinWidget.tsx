@@ -6,7 +6,7 @@
  * Data persisted via AsyncStorage.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
   withSpring,
@@ -50,7 +51,7 @@ const PRESET_ZONES = [
   'Parkir E', 'Gedung Rektorat', 'Lab Komputer', 'Kantin',
 ];
 
-export default function ParkingPinWidget() {
+function ParkingPinWidget() {
   const colors = useThemeColors();
   const { isDark } = useTheme();
   const { isOffline } = useOnlineStatus();
@@ -61,10 +62,12 @@ export default function ParkingPinWidget() {
 
   const cardScale = useSharedValue(1);
   const checkScale = useSharedValue(0);
+  const isMountedRef = useRef(true);
 
   const loadPin = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      if (!isMountedRef.current) return;
       if (stored) {
         setPin(JSON.parse(stored));
         checkScale.value = withSpring(1);
@@ -73,14 +76,14 @@ export default function ParkingPinWidget() {
   }, [checkScale]);
 
   useEffect(() => {
-    let isMounted = true;
-    if (isMounted) {
-      loadPin();
-    }
+    isMountedRef.current = true;
+    loadPin();
     return () => {
-      isMounted = false;
+      isMountedRef.current = false;
+      cancelAnimation(cardScale);
+      cancelAnimation(checkScale);
     };
-  }, [loadPin]);
+  }, [cardScale, checkScale, loadPin]);
 
   const savePin = async () => {
     if (!inputZone.trim()) return;
@@ -207,13 +210,14 @@ export default function ParkingPinWidget() {
         )}
       </Animated.View>
 
-      {/* Modal Input */}
-      <Modal
-        visible={modalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setModalVisible(false)}
-      >
+      {/* Modal Input (hanya di-mount saat dibuka agar RAM Beranda hemat) */}
+      {modalVisible && (
+        <Modal
+          visible={modalVisible}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setModalVisible(false)}
+        >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
@@ -311,6 +315,7 @@ export default function ParkingPinWidget() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      )}
     </>
   );
 }
@@ -558,3 +563,5 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 });
+
+export default React.memo(ParkingPinWidget);

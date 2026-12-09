@@ -14,6 +14,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   ReactNode,
 } from 'react';
 import {
@@ -77,24 +78,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Task 03: Memeriksa token di SecureStore saat aplikasi dibuka kembali (Persistent Session)
   useEffect(() => {
-    checkSession();
-  }, []);
-
-  async function checkSession() {
-    try {
-      const restoredUser = await restoreSession();
-      if (restoredUser) {
-        setUser(restoredUser);
-        setAuthState('authenticated');
-      } else {
+    let isMounted = true;
+    (async () => {
+      try {
+        const restoredUser = await restoreSession();
+        if (!isMounted) return;
+        if (restoredUser) {
+          setUser(restoredUser);
+          setAuthState('authenticated');
+        } else {
+          setUser(null);
+          setAuthState('unauthenticated');
+        }
+      } catch {
+        if (!isMounted) return;
         setUser(null);
         setAuthState('unauthenticated');
       }
-    } catch {
-      setUser(null);
-      setAuthState('unauthenticated');
-    }
-  }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Task 01: Login berhasil → Update global authentication state
   const login = useCallback(async (input: LoginInput): Promise<AuthResult> => {
@@ -129,6 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setOnUnauthorizedCallback(() => {
       logout();
     });
+    return () => {
+      setOnUnauthorizedCallback(null);
+    };
   }, [logout]);
 
   const updateProfile = useCallback(
@@ -155,17 +164,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user]
   );
 
-  const value: AuthContextValue = {
-    authState,
-    isAuthenticated: authState === 'authenticated',
-    isLoading: authState === 'loading',
-    user,
-    login,
-    register,
-    logout,
-    updateProfile,
-    changePassword,
-  };
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      authState,
+      isAuthenticated: authState === 'authenticated',
+      isLoading: authState === 'loading',
+      user,
+      login,
+      register,
+      logout,
+      updateProfile,
+      changePassword,
+    }),
+    [authState, user, login, register, logout, updateProfile, changePassword]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

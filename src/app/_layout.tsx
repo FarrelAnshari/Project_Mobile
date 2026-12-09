@@ -10,7 +10,7 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -49,8 +49,9 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
 
   useEffect(() => {
     const dotLoops: Animated.CompositeAnimation[] = [];
+    const entryAnims: Animated.CompositeAnimation[] = [];
     // Step 1: Glow ring appears
-    Animated.parallel([
+    const step1 = Animated.parallel([
       Animated.timing(glowScale, {
         toValue: 1.5,
         duration: 800,
@@ -62,10 +63,12 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
         duration: 800,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-    ]).start();
+    ]);
+    entryAnims.push(step1);
+    step1.start();
 
     // Step 2: Logo bounces in
-    Animated.sequence([
+    const step2 = Animated.sequence([
       Animated.delay(200),
       Animated.parallel([
         Animated.spring(logoScale, {
@@ -80,10 +83,12 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
-    ]).start();
+    ]);
+    entryAnims.push(step2);
+    step2.start();
 
     // Step 3: Title slides up
-    Animated.sequence([
+    const step3 = Animated.sequence([
       Animated.delay(500),
       Animated.parallel([
         Animated.timing(titleOpacity, {
@@ -98,27 +103,34 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
-    ]).start();
+    ]);
+    entryAnims.push(step3);
+    step3.start();
 
     // Step 4: Tagline fades in
-    Animated.sequence([
+    const step4 = Animated.sequence([
       Animated.delay(700),
       Animated.timing(taglineOpacity, {
         toValue: 1,
         duration: 300,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-    ]).start();
+    ]);
+    entryAnims.push(step4);
+    step4.start();
 
     // Step 5: Loading dots appear + animate
-    Animated.sequence([
+    const step5 = Animated.sequence([
       Animated.delay(900),
       Animated.timing(dotsOpacity, {
         toValue: 1,
         duration: 300,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-    ]).start(() => {
+    ]);
+    entryAnims.push(step5);
+    step5.start(({ finished }) => {
+      if (!finished) return;
       // Pulsing dots animation loop
       const pulseDot = (dot: Animated.Value, delay: number) =>
         Animated.loop(
@@ -164,20 +176,26 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
     glowLoop.start();
 
     // Step 7: Fade out after minimum display time
+    let fadeOutAnim: Animated.CompositeAnimation | null = null;
     const timer = setTimeout(() => {
-      Animated.timing(containerOpacity, {
+      fadeOutAnim = Animated.timing(containerOpacity, {
         toValue: 0,
         duration: 500,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
-      }).start(() => {
-        onFinishRef.current();
+      });
+      fadeOutAnim.start(({ finished }) => {
+        if (finished) {
+          onFinishRef.current();
+        }
       });
     }, 2200);
 
     return () => {
       clearTimeout(timer);
       glowLoop.stop();
+      fadeOutAnim?.stop();
+      entryAnims.forEach((anim) => anim.stop());
       dotLoops.forEach((loop) => loop.stop());
     };
   }, [
@@ -267,15 +285,15 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
 }
 
 // ============================================================
-// Navigation Guard
-// Memastikan user tidak bisa akses (tabs) tanpa login
+// Navigation Guard & AuthRedirector
+// Memastikan user tidak bisa akses (tabs) tanpa login tanpa
+// menyebabkan NavigationGuard/Stack re-render saat pindah tab
 // ============================================================
-function NavigationGuard({ children }: { children: React.ReactNode }) {
+function AuthRedirector() {
   const { authState } = useAuth();
-  const { isDark, colors } = useTheme();
   const router = useRouter();
   const segments = useSegments();
-  const [showSplash, setShowSplash] = useState(true);
+  const firstSegment = segments[0] as string | undefined;
 
   useEffect(() => {
     if (authState === 'loading') return;
@@ -283,7 +301,6 @@ function NavigationGuard({ children }: { children: React.ReactNode }) {
     // Sembunyikan native splash screen setelah sesi dicek
     SplashScreen.hideAsync().catch(() => { });
 
-    const firstSegment = segments[0] as string | undefined;
     // Pada root route '/' (segments kosong), index.tsx menangani navigasi awal
     if (!firstSegment) return;
 
@@ -303,15 +320,23 @@ function NavigationGuard({ children }: { children: React.ReactNode }) {
     }, navDelay);
 
     return () => clearTimeout(navTimer);
-  }, [authState, segments, router]);
+  }, [authState, firstSegment, router]);
 
-  const handleSplashFinish = () => {
+  return null;
+}
+
+function NavigationGuard({ children }: { children: React.ReactNode }) {
+  const { isDark, colors } = useTheme();
+  const [showSplash, setShowSplash] = useState(true);
+
+  const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
-  };
+  }, []);
 
   return (
     <View style={[styles.flexOne, { backgroundColor: colors.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <AuthRedirector />
       {children}
       {showSplash && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 999 }]}>

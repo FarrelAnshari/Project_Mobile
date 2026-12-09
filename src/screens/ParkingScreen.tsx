@@ -5,19 +5,20 @@
  * Full monitoring view with search, filter, map, and parking detail modal.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  Modal,
-  StyleSheet,
-  SafeAreaView,
+  FlatList,
   Linking,
-  Share,
+  Modal,
+  Platform,
   RefreshControl,
+  SafeAreaView,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ParkingArea } from '../models/parking';
@@ -82,16 +83,35 @@ export default function ParkingScreen() {
   const areas = useMemo(() => fetchedAreas ?? [], [fetchedAreas]);
 
   // Fallback demo data loader if REST API backend server is offline
-  const handleLoadDemoData = () => {
+  const handleLoadDemoData = useCallback(() => {
     const demoData = getDemoParkingAreas();
     setAreas(demoData);
-  };
+  }, [setAreas]);
+
+  const handleRefresh = useCallback(() => {
+    refetch(true);
+  }, [refetch]);
+
+  const handleRetry = useCallback(() => {
+    refetch();
+  }, [refetch]);
+
+  const handleClearSearch = useCallback(() => {
+    setSearch('');
+  }, []);
+
+  const handleOpenLocation = useCallback(() => {
+    router.push('/location' as any);
+  }, [router]);
+
+  const handleCloseModal = useCallback(() => {
+    setSelectedArea(null);
+  }, []);
 
   const filteredAreas = useMemo(() => {
+    const query = search.toLowerCase();
     return areas.filter((area) => {
-      const matchSearch = area.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
+      const matchSearch = area.name.toLowerCase().includes(query);
       const matchStatus =
         filterStatus === 'Semua' ||
         area.status === filterStatus ||
@@ -103,16 +123,269 @@ export default function ParkingScreen() {
     });
   }, [areas, search, filterStatus]);
 
-  const handleCardPress = (area: ParkingArea) => {
+  const handleCardPress = useCallback((area: ParkingArea) => {
     setSelectedArea(area);
-  };
+  }, []);
+
+  const cardWideStyle = useMemo(
+    () => (isWide ? { width: cardWidth } : undefined),
+    [isWide, cardWidth]
+  );
+
+  const keyExtractor = useCallback((item: ParkingArea) => item.id, []);
+
+  const renderParkingItem = useCallback(
+    ({ item }: { item: ParkingArea }) => (
+      <View style={cardWideStyle}>
+        <ParkingCard area={item} onPress={handleCardPress} />
+      </View>
+    ),
+    [cardWideStyle, handleCardPress]
+  );
+
+  const contentContainerStyle = useMemo(
+    () => [
+      styles.content,
+      { paddingHorizontal: horizontalPadding, paddingBottom: isWide ? 48 : 120 },
+    ],
+    [horizontalPadding, isWide]
+  );
+
+  const listHeaderElement = useMemo(
+    () => (
+      <>
+        {/* Search */}
+        <View style={styles.overlappingSearch}>
+          <SearchBar
+            value={search}
+            onChangeText={setSearch}
+            onClear={handleClearSearch}
+          />
+        </View>
+
+        {/* 1. FULL ERROR STATE (When no data is loaded yet) */}
+        {!isLoading && isError && areas.length === 0 && (
+          <ErrorState
+            type="network"
+            title="Gagal Terhubung ke REST API"
+            message={
+              errorMessage ||
+              'Tidak dapat memuat daftar area parkir. Pastikan koneksi internet Anda stabil atau gunakan server mock.'
+            }
+            onRetry={handleRetry}
+            isRetrying={isRefetching}
+            onSecondaryAction={handleLoadDemoData}
+            secondaryActionLabel="Muat Demo API"
+          />
+        )}
+
+        {/* 2. PARTIAL ERROR BANNER (When background refresh fails but data is preserved) */}
+        {isError && areas.length > 0 && (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
+                borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FCA5A5',
+              },
+            ]}
+          >
+            <View style={styles.errorHeaderRow}>
+              <Ionicons name="alert-circle" size={22} color={colors.danger} />
+              <View style={styles.errorTextContainer}>
+                <Text style={[styles.errorTitle, { color: colors.danger }]}>
+                  Gagal Memperbarui Data
+                </Text>
+                <Text
+                  style={[
+                    styles.errorDesc,
+                    { color: isDark ? '#FCA5A5' : '#991B1B' },
+                  ]}
+                >
+                  {errorMessage}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.errorBtnRow}>
+              <AnimatedPressable
+                pressScale={0.94}
+                style={styles.retryBtn}
+                onPress={handleRefresh}
+                accessibilityLabel="Coba lagi mengambil data API"
+              >
+                <Ionicons name="refresh" size={15} color={colors.white} />
+                <Text style={styles.retryBtnText}>Coba Lagi</Text>
+              </AnimatedPressable>
+              <AnimatedPressable
+                pressScale={0.94}
+                style={[
+                  styles.demoBtn,
+                  {
+                    backgroundColor: isDark ? colors.surface : Colors.white,
+                    borderColor: isDark ? colors.border : Colors.border,
+                  },
+                ]}
+                onPress={handleLoadDemoData}
+                accessibilityLabel="Muat data demo API"
+              >
+                <Ionicons
+                  name="cloud-download-outline"
+                  size={15}
+                  color={colors.primary}
+                />
+                <Text style={[styles.demoBtnText, { color: colors.primary }]}>
+                  Muat Demo API
+                </Text>
+              </AnimatedPressable>
+            </View>
+          </View>
+        )}
+
+        {/* 3. LOADING SKELETON SCREENS */}
+        {isLoading && areas.length === 0 && (
+          <View style={{ marginTop: Spacing.md }}>
+            <SkeletonParkingCard />
+            <SkeletonParkingCard />
+            <SkeletonParkingCard />
+          </View>
+        )}
+
+        {/* Filter chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          accessible={true}
+          accessibilityRole="tablist"
+          accessibilityLabel="Filter status parkir"
+        >
+          {ALL_STATUSES.map((status) => {
+            const isActive = filterStatus === status;
+            return (
+              <AnimatedPressable
+                key={status}
+                pressScale={0.92}
+                style={[
+                  styles.filterChip,
+                  isActive
+                    ? getClayShadow('button', isDark)
+                    : getClayShadow('soft', isDark),
+                  {
+                    backgroundColor: isActive ? colors.primary : colors.surface,
+                  },
+                ]}
+                onPress={() => setFilterStatus(status)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter: ${status}`}
+                accessibilityState={{ selected: isActive }}
+              >
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    { color: isActive ? Colors.white : colors.textSecondary },
+                    isActive && styles.filterChipTextActive,
+                  ]}
+                >
+                  {status}
+                </Text>
+              </AnimatedPressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Map */}
+        <View
+          style={[
+            styles.section,
+            getClayShadow('card', isDark),
+            { borderRadius: ClayRadius.card },
+          ]}
+        >
+          <ParkingMap areas={filteredAreas} onMarkerPress={handleCardPress} />
+        </View>
+
+        {/* Parking list title */}
+        <Text
+          style={[styles.sectionTitle, { color: colors.textPrimary }]}
+          accessibilityRole="header"
+        >
+          {isError && areas.length === 0
+            ? 'Area Parkir'
+            : `${filteredAreas.length} Area Parkir`}
+        </Text>
+      </>
+    ),
+    [
+      areas.length,
+      colors.border,
+      colors.danger,
+      colors.primary,
+      colors.surface,
+      colors.textPrimary,
+      colors.textSecondary,
+      colors.white,
+      errorMessage,
+      filterStatus,
+      filteredAreas,
+      handleCardPress,
+      handleClearSearch,
+      handleLoadDemoData,
+      handleRefresh,
+      handleRetry,
+      isDark,
+      isError,
+      isLoading,
+      isRefetching,
+      search,
+    ]
+  );
+
+  const listEmptyElement = useMemo(() => {
+    if (isLoading) return undefined;
+    return (
+      <View style={styles.emptyContainer}>
+        <Ionicons
+          name={isError ? 'cloud-offline-outline' : 'search-outline'}
+          size={36}
+          color={isError ? colors.danger : colors.textTertiary}
+        />
+        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+          {isError && areas.length === 0
+            ? 'Data area parkir tidak tersedia karena koneksi API gagal.'
+            : search
+            ? `Tidak ada hasil pencarian "${search}".`
+            : 'Tidak ada data area parkir.'}
+        </Text>
+        {isError && areas.length === 0 && (
+          <AnimatedPressable
+            pressScale={0.92}
+            style={[styles.retryBtn, { marginTop: Spacing.sm }]}
+            onPress={handleRetry}
+          >
+            <Ionicons name="refresh" size={15} color={colors.white} />
+            <Text style={styles.retryBtnText}>Coba Lagi</Text>
+          </AnimatedPressable>
+        )}
+      </View>
+    );
+  }, [
+    areas.length,
+    colors.danger,
+    colors.textSecondary,
+    colors.textTertiary,
+    colors.white,
+    handleRetry,
+    isError,
+    isLoading,
+    search,
+  ]);
 
   return (
     <AnimatedPageTransition style={{ flex: 1 }}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         {/* SOFT CLAY HEADER SECTION */}
         <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
-          <ClayFloatingShapes variant="header" />
+          <ClayFloatingShapes variant="header" animated={false} />
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
           <SafeAreaView>
@@ -122,7 +395,7 @@ export default function ParkingScreen() {
                 <AnimatedPressable
                   pressScale={0.94}
                   style={styles.gpsShortcutBtn}
-                  onPress={() => router.push('/location' as any)}
+                  onPress={handleOpenLocation}
                   accessibilityLabel="Buka Peta GPS Interaktif"
                 >
                   <Ionicons name="navigate" size={14} color={Colors.white} />
@@ -133,223 +406,57 @@ export default function ParkingScreen() {
           </SafeAreaView>
         </View>
 
-        <ScrollView
+        <FlatList<ParkingArea>
+          key={isWide ? 'parking-grid' : 'parking-list'}
           style={styles.scroll}
-          contentContainerStyle={[
-            styles.content,
-            { paddingHorizontal: horizontalPadding, paddingBottom: isWide ? 48 : 120 },
-          ]}
+          data={filteredAreas}
+          keyExtractor={keyExtractor}
+          renderItem={renderParkingItem}
+          numColumns={isWide ? 2 : 1}
+          columnWrapperStyle={isWide ? styles.gridRow : undefined}
+          contentContainerStyle={contentContainerStyle}
+          ListHeaderComponent={listHeaderElement}
+          ListEmptyComponent={listEmptyElement}
+          ListFooterComponent={<View style={{ height: 16 }} />}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={5}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews={Platform.OS !== 'web'}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={() => {
-                refetch(true);
-              }}
+              onRefresh={handleRefresh}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
           }
           showsVerticalScrollIndicator={false}
-        >
-          {/* Search */}
-          <View style={styles.overlappingSearch}>
-            <SearchBar
-              value={search}
-              onChangeText={setSearch}
-              onClear={() => setSearch('')}
-            />
-          </View>
+        />
 
-          {/* 1. FULL ERROR STATE (When no data is loaded yet) */}
-          {!isLoading && isError && areas.length === 0 && (
-            <ErrorState
-              type="network"
-              title="Gagal Terhubung ke REST API"
-              message={errorMessage || 'Tidak dapat memuat daftar area parkir. Pastikan koneksi internet Anda stabil atau gunakan server mock.'}
-              onRetry={() => refetch()}
-              isRetrying={isRefetching}
-              onSecondaryAction={handleLoadDemoData}
-              secondaryActionLabel="Muat Demo API"
-            />
-          )}
-
-          {/* 2. PARTIAL ERROR BANNER (When background refresh fails but data is preserved) */}
-          {isError && areas.length > 0 && (
-            <View
-              style={[
-                styles.errorBanner,
-                {
-                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
-                  borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FCA5A5',
-                },
-              ]}
-            >
-              <View style={styles.errorHeaderRow}>
-                <Ionicons name="alert-circle" size={22} color={colors.danger} />
-                <View style={styles.errorTextContainer}>
-                  <Text style={[styles.errorTitle, { color: colors.danger }]}>Gagal Memperbarui Data</Text>
-                  <Text style={[styles.errorDesc, { color: isDark ? '#FCA5A5' : '#991B1B' }]}>{errorMessage}</Text>
-                </View>
-              </View>
-              <View style={styles.errorBtnRow}>
-                <AnimatedPressable
-                  pressScale={0.94}
-                  style={styles.retryBtn}
-                  onPress={() => refetch(true)}
-                  accessibilityLabel="Coba lagi mengambil data API"
-                >
-                  <Ionicons name="refresh" size={15} color={colors.white} />
-                  <Text style={styles.retryBtnText}>Coba Lagi</Text>
-                </AnimatedPressable>
-                <AnimatedPressable
-                  pressScale={0.94}
-                  style={[
-                    styles.demoBtn,
-                    {
-                      backgroundColor: isDark ? colors.surface : Colors.white,
-                      borderColor: isDark ? colors.border : Colors.border,
-                    },
-                  ]}
-                  onPress={handleLoadDemoData}
-                  accessibilityLabel="Muat data demo API"
-                >
-                  <Ionicons name="cloud-download-outline" size={15} color={colors.primary} />
-                  <Text style={[styles.demoBtnText, { color: colors.primary }]}>Muat Demo API</Text>
-                </AnimatedPressable>
-              </View>
-            </View>
-          )}
-
-          {/* 3. LOADING SKELETON SCREENS */}
-          {isLoading && areas.length === 0 && (
-            <View style={{ marginTop: Spacing.md }}>
-              <SkeletonParkingCard />
-              <SkeletonParkingCard />
-              <SkeletonParkingCard />
-            </View>
-          )}
-
-          {/* Filter chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-            accessible={true}
-            accessibilityRole="tablist"
-            accessibilityLabel="Filter status parkir"
+        {/* Detail Modal (lazy-mount hanya saat area dipilih) */}
+        {!!selectedArea && (
+          <Modal
+            visible={true}
+            animationType="slide"
+            presentationStyle="pageSheet"
+            onRequestClose={handleCloseModal}
+            accessibilityViewIsModal
           >
-            {ALL_STATUSES.map((status) => {
-              const isActive = filterStatus === status;
-              return (
-                <AnimatedPressable
-                  key={status}
-                  pressScale={0.92}
-                  style={[
-                    styles.filterChip,
-                    isActive
-                      ? getClayShadow('button', isDark)
-                      : getClayShadow('soft', isDark),
-                    {
-                      backgroundColor: isActive ? colors.primary : colors.surface,
-                    },
-                  ]}
-                  onPress={() => setFilterStatus(status)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Filter: ${status}`}
-                  accessibilityState={{ selected: isActive }}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      { color: isActive ? Colors.white : colors.textSecondary },
-                      isActive && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {status}
-                  </Text>
-                </AnimatedPressable>
-              );
-            })}
-          </ScrollView>
-
-          {/* Map */}
-          <View style={[styles.section, getClayShadow('card', isDark), { borderRadius: ClayRadius.card }]}>
-            <ParkingMap areas={filteredAreas} onMarkerPress={handleCardPress} />
-          </View>
-
-          {/* Parking list */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]} accessibilityRole="header">
-              {isError && areas.length === 0 ? 'Area Parkir' : `${filteredAreas.length} Area Parkir`}
-            </Text>
-            {filteredAreas.length === 0 && !isLoading ? (
-              <View style={styles.emptyContainer}>
-                <Ionicons
-                  name={isError ? "cloud-offline-outline" : "search-outline"}
-                  size={36}
-                  color={isError ? colors.danger : colors.textTertiary}
-                />
-                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                  {isError && areas.length === 0
-                    ? 'Data area parkir tidak tersedia karena koneksi API gagal.'
-                    : search
-                    ? `Tidak ada hasil pencarian "${search}".`
-                    : 'Tidak ada data area parkir.'}
-                </Text>
-                {isError && areas.length === 0 && (
-                  <AnimatedPressable
-                    pressScale={0.92}
-                    style={[styles.retryBtn, { marginTop: Spacing.sm }]}
-                    onPress={() => refetch()}
-                  >
-                    <Ionicons name="refresh" size={15} color={colors.white} />
-                    <Text style={styles.retryBtnText}>Coba Lagi</Text>
-                  </AnimatedPressable>
-                )}
-              </View>
-            ) : (
-              <View style={isWide ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 } : undefined}>
-                {filteredAreas.map((area, index) => (
-                  <Animated.View
-                    key={area.id}
-                    entering={FadeInDown.delay(index * 60).springify().damping(16)}
-                    style={isWide ? { width: cardWidth } : undefined}
-                  >
-                    <ParkingCard
-                      area={area}
-                      onPress={handleCardPress}
-                    />
-                  </Animated.View>
-                ))}
-              </View>
-            )}
-          </View>
-
-          <View style={{ height: 16 }} />
-        </ScrollView>
-
-        {/* Detail Modal */}
-        <Modal
-          visible={!!selectedArea}
-          animationType="slide"
-          presentationStyle="pageSheet"
-          onRequestClose={() => setSelectedArea(null)}
-          accessibilityViewIsModal
-        >
-          {selectedArea && (
             <ParkingDetailModal
               area={selectedArea}
-              onClose={() => setSelectedArea(null)}
+              onClose={handleCloseModal}
             />
-          )}
-        </Modal>
+          </Modal>
+        )}
       </View>
     </AnimatedPageTransition>
   );
 }
 
 // ======== DETAIL MODAL ========
-function ParkingDetailModal({
+const ParkingDetailModal = React.memo(function ParkingDetailModal({
   area,
   onClose,
 }: {
@@ -534,7 +641,7 @@ function ParkingDetailModal({
       </ScrollView>
     </SafeAreaView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -616,6 +723,9 @@ const styles = StyleSheet.create({
     maxWidth: 960,
     width: '100%',
     alignSelf: 'center',
+  },
+  gridRow: {
+    gap: 16,
   },
   overlappingSearch: {
     marginTop: 0,

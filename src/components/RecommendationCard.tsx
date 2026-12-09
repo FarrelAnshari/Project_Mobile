@@ -30,7 +30,7 @@ interface Props {
   onPress?: (recommendation: Recommendation) => void;
 }
 
-export default function RecommendationCard({ recommendation, onPress }: Props) {
+function RecommendationCard({ recommendation, onPress }: Props) {
   const { area, reason } = recommendation;
   const percent = typeof area.occupancy === 'number' ? area.occupancy : getOccupancyPercent(area.occupied, area.capacity);
 
@@ -181,3 +181,5 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
 });
+
+export default React.memo(RecommendationCard);

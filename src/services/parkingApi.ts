@@ -213,9 +213,14 @@ export async function testApiConnectivity(
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
 
   if (options.signal) {
-    options.signal.addEventListener('abort', () => controller.abort());
+    if (options.signal.aborted) {
+      controller.abort();
+    } else {
+      options.signal.addEventListener('abort', onAbort);
+    }
   }
 
   const startTime = Date.now();
@@ -228,8 +233,6 @@ export async function testApiConnectivity(
       signal: controller.signal,
     });
   } catch (err: unknown) {
-    clearTimeout(timeoutId);
-
     if (err instanceof Error && err.name === 'AbortError') {
       throw new ParkingApiError(
         `Permintaan ke server melebihi batas waktu (${timeoutMs / 1000} detik).`,
@@ -243,6 +246,7 @@ export async function testApiConnectivity(
     );
   } finally {
     clearTimeout(timeoutId);
+    options.signal?.removeEventListener('abort', onAbort);
   }
 
   const responseTimeMs = Date.now() - startTime;
@@ -289,9 +293,14 @@ async function fetchFromCustomBackend(
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
 
   if (options.signal) {
-    options.signal.addEventListener('abort', () => controller.abort());
+    if (options.signal.aborted) {
+      controller.abort();
+    } else {
+      options.signal.addEventListener('abort', onAbort);
+    }
   }
 
   let response: Response;
@@ -302,8 +311,6 @@ async function fetchFromCustomBackend(
       signal: controller.signal,
     });
   } catch (err: unknown) {
-    clearTimeout(timeoutId);
-
     if (err instanceof Error && err.name === 'AbortError') {
       throw new ParkingApiError(
         `Permintaan ke server melebihi batas waktu (${timeoutMs / 1000} detik).`,
@@ -317,6 +324,7 @@ async function fetchFromCustomBackend(
     );
   } finally {
     clearTimeout(timeoutId);
+    options.signal?.removeEventListener('abort', onAbort);
   }
 
   if (!response.ok) {

@@ -6,7 +6,7 @@
  * ClayFloatingShapes, ClayInput cekung lembut, dan ClayButton bantal 3D.
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -75,6 +75,19 @@ export default function RegisterScreen() {
   const emailRef = useRef<any>(null);
   const passwordRef = useRef<any>(null);
   const confirmRef = useRef<any>(null);
+  const isMountedRef = useRef(true);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = null;
+      }
+    };
+  }, []);
 
   function validate(): boolean {
     let valid = true;
@@ -136,7 +149,10 @@ export default function RegisterScreen() {
       if (result.success) {
         setSuccessMsg('Akun berhasil dibuat! Mengarahkan ke halaman masuk...');
         toast.success('Registrasi Berhasil! Silakan masuk dengan akun baru Anda.');
-        setTimeout(() => {
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = setTimeout(() => {
+          redirectTimerRef.current = null;
+          if (!isMountedRef.current) return;
           router.replace('/login');
         }, 1200);
       } else {
