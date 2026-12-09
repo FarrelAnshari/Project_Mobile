@@ -7,10 +7,6 @@
  */
 
 import { Tabs, useRouter, usePathname } from 'expo-router';
-
-type TabBarRenderProps = Parameters<
-  NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
->[0];
 import {
   Platform,
   StyleSheet,
@@ -42,6 +38,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
+
+type TabBarRenderProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
+>[0];
 
 function triggerHaptic() {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -82,12 +82,14 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
   onSelectTab,
   activeColor,
   inactiveColor,
+  compact = false,
 }: {
   tab: TabDef;
   focused: boolean;
   onSelectTab: (tabName: string) => void;
   activeColor: string;
   inactiveColor: string;
+  compact?: boolean;
 }) {
   const pressScale     = useSharedValue(1);
   const iconScale      = useSharedValue(focused ? 1.12 : 1);
@@ -135,8 +137,8 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
         accessibilityLabel={tab.label}
         accessibilityRole="button"
       >
-        <Animated.View style={[styles.centerInner, wrapAnim]}>
-          {focused && (
+        <Animated.View style={[styles.centerInner, compact && styles.centerInnerCompact, wrapAnim]}>
+          {focused && !compact && (
             <View
               style={[styles.glowRing, { backgroundColor: activeColor }]}
               pointerEvents="none"
@@ -145,23 +147,29 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
           <Animated.View
             style={[
               styles.centerBadge,
+              compact && styles.centerBadgeCompact,
               { backgroundColor: activeColor, shadowColor: activeColor },
               iconAnim,
             ]}
           >
-            <Ionicons name={focused ? tab.iconFocused : tab.icon} size={26} color="#FFF" />
+            <Ionicons
+              name={focused ? tab.iconFocused : tab.icon}
+              size={compact ? 21 : 26}
+              color="#FFF"
+            />
           </Animated.View>
           <Text
             numberOfLines={1}
             style={[
               styles.tabLabel,
+              compact && styles.tabLabelCompact,
               { color: focused ? activeColor : inactiveColor, opacity: focused ? 1 : 0.65 },
               focused && styles.tabLabelActive,
             ]}
           >
             {tab.label}
           </Text>
-          {focused && <ActiveTabDot color={activeColor} />}
+          {focused && !compact && <ActiveTabDot color={activeColor} />}
         </Animated.View>
       </Pressable>
     );
@@ -174,15 +182,15 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
       accessibilityLabel={tab.label}
       accessibilityRole="button"
     >
-      <Animated.View style={[styles.normalInner, wrapAnim]}>
+      <Animated.View style={[styles.normalInner, compact && styles.normalInnerCompact, wrapAnim]}>
         <Animated.View
           style={[styles.topBar, { backgroundColor: activeColor }, indicatorAnim]}
           pointerEvents="none"
         />
-        <Animated.View style={[styles.iconWrap, iconAnim]}>
+        <Animated.View style={[styles.iconWrap, compact && styles.iconWrapCompact, iconAnim]}>
           <Ionicons
             name={focused ? tab.iconFocused : tab.icon}
-            size={22}
+            size={compact ? 19 : 22}
             color={focused ? activeColor : inactiveColor}
           />
         </Animated.View>
@@ -190,13 +198,14 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
           numberOfLines={1}
           style={[
             styles.tabLabel,
+            compact && styles.tabLabelCompact,
             { color: focused ? activeColor : inactiveColor, opacity: focused ? 1 : 0.65 },
             focused && styles.tabLabelActive,
           ]}
         >
           {tab.label}
         </Text>
-        {focused && <ActiveTabDot color={activeColor} />}
+        {focused && !compact && <ActiveTabDot color={activeColor} />}
       </Animated.View>
     </Pressable>
   );
@@ -214,6 +223,7 @@ const CustomTabBar = React.memo(function CustomTabBar({
   inactiveColor,
   barBg,
   border,
+  compact = false,
 }: {
   state: TabBarRenderProps['state'];
   navigateToTab: TabBarRenderProps['navigateToTab'];
@@ -221,6 +231,7 @@ const CustomTabBar = React.memo(function CustomTabBar({
   inactiveColor: string;
   barBg: string;
   border: string;
+  compact?: boolean;
 }) {
   const { isDark } = useTheme();
   const clayDockShadow = useMemo(() => getClayShadow('card', isDark), [isDark]);
@@ -242,6 +253,7 @@ const CustomTabBar = React.memo(function CustomTabBar({
     <View
       style={[
         styles.tabBar,
+        compact && styles.tabBarCompact,
         clayDockShadow,
         { backgroundColor: barBg, borderColor: border },
       ]}
@@ -254,6 +266,7 @@ const CustomTabBar = React.memo(function CustomTabBar({
           onSelectTab={handleTabPress}
           activeColor={activeColor}
           inactiveColor={inactiveColor}
+          compact={compact}
         />
       ))}
     </View>
@@ -492,9 +505,10 @@ const DesktopSidebar = React.memo(function DesktopSidebar() {
 // ─────────────────────────────────────────────────────────────
 export default function TabLayout() {
   const { colors, isDark } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
-  const isDesktop = width >= DESKTOP_BREAKPOINT;
+  const isDesktop = width >= DESKTOP_BREAKPOINT && height >= 500;
+  const isCompactLandscape = width > height && height < 500;
 
   const activeColor   = colors.primary;
   const inactiveColor = isDark ? 'rgba(255,255,255,0.48)' : '#8C95B2';
@@ -512,10 +526,11 @@ export default function TabLayout() {
           inactiveColor={inactiveColor}
           barBg={barBg}
           border={border}
+          compact={isCompactLandscape}
         />
       );
     },
-    [activeColor, barBg, border, inactiveColor, isDesktop]
+    [activeColor, barBg, border, inactiveColor, isCompactLandscape, isDesktop]
   );
 
   return (
@@ -765,6 +780,14 @@ const styles = StyleSheet.create({
     paddingVertical:      6,
     borderRadius:         28,
   },
+  tabBarCompact: {
+    bottom:               6,
+    height:               52,
+    borderRadius:         22,
+    paddingVertical:      3,
+    left:                 20,
+    right:                20,
+  },
   tabSlot: {
     flex:            1,
     flexGrow:        1,
@@ -795,6 +818,10 @@ const styles = StyleSheet.create({
     width:           '100%',
     paddingHorizontal: 0,
   },
+  normalInnerCompact: {
+    gap:              1,
+    paddingVertical:  2,
+  },
   centerInner: {
     alignItems:      'center',
     justifyContent:  'center',
@@ -803,6 +830,10 @@ const styles = StyleSheet.create({
     position:        'relative',
     width:           '100%',
     paddingHorizontal: 0,
+  },
+  centerInnerCompact: {
+    gap:              1,
+    paddingVertical:  2,
   },
   topBar: {
     position:               'absolute',
@@ -819,6 +850,10 @@ const styles = StyleSheet.create({
     alignItems:     'center',
     justifyContent: 'center',
   },
+  iconWrapCompact: {
+    width:          24,
+    height:         24,
+  },
   tabLabel: {
     fontSize:           10,
     fontWeight:         FontWeight.medium,
@@ -826,6 +861,10 @@ const styles = StyleSheet.create({
     textAlign:          'center',
     includeFontPadding: false,
     lineHeight:         13,
+  },
+  tabLabelCompact: {
+    fontSize:           9,
+    lineHeight:         11,
   },
   tabLabelActive: {
     fontWeight: FontWeight.semibold,
@@ -854,5 +893,11 @@ const styles = StyleSheet.create({
     elevation:      14,
     borderWidth:    1.5,
     borderColor:    'rgba(255,255,255,0.28)',
+  },
+  centerBadgeCompact: {
+    width:          36,
+    height:         36,
+    borderRadius:   12,
+    elevation:      6,
   },
 });

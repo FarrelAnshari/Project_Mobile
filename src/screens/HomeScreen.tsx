@@ -1,40 +1,28 @@
 /**
  * PARKIN — Smart Campus Parking
- * Screen: Home / Beranda — Bento Grid Redesign
+ * Screen: Home / Beranda — Clean, Breathable & Responsive Dashboard
  *
- * Redesign futuristik dengan:
- *  - Bento Grid layout (2-kolom variasi ukuran)
- *  - CircularGauge animated radial progress
- *  - GlowCard dengan ambient glow per kartu
- *  - StaggerList untuk entrance animation bertahap
- *  - AnimatedVehicleToggle dengan sliding pill
- *  - AnimatedPressable spring micro-interaction
- *  - PulseRing pada PIN widget
- *  - CountUpText animasi angka naik
- *  - Page transition FadeInDown pada mount
+ * Struktur UI responsif (Portrait & Landscape):
+ *  - Header compact dengan tombol shortcut & chip preferensi
+ *  - ScrollView standar penuh (flexGrow: 1) untuk seluruh konten utama
+ *  - Kartu Status Kampus lega + Grid Metrik responsif (flexWrap: 'wrap')
+ *  - Grid Aksi Cepat 4-kolom (ikon di atas, label ringkas di bawah)
  */
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Platform,
   RefreshControl,
-  SafeAreaView,
+  ScrollView,
   StatusBar,
   StyleSheet,
+  Switch,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import Animated, {
-  Extrapolation,
-  FadeInDown,
-  FadeInUp,
-  interpolate,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Components
 import AnimatedPressable from '../components/AnimatedPressable';
@@ -46,13 +34,9 @@ import GlowCard from '../components/GlowCard';
 import NotificationCard from '../components/NotificationCard';
 import ParkingCard from '../components/ParkingCard';
 import ParkingPinWidget from '../components/ParkingPinWidget';
-import PulseIndicator from '../components/PulseIndicator';
 import RecommendationCard from '../components/RecommendationCard';
-import ShimmerSweep from '../components/ShimmerSweep';
 import { DashboardSkeleton } from '../components/Skeleton';
-import StaggerList from '../components/StaggerList';
 import {
-  ClayCard,
   ClayFloatingShapes,
   ClayIconBadge,
   ClayProgressBar,
@@ -61,11 +45,9 @@ import {
 // Utils / Hooks / Data
 import {
   BorderRadius,
-  ClayRadius,
   Colors,
   FontSize,
   FontWeight,
-  getClayShadow,
   Spacing,
 } from '../constants/theme';
 import { useAppLifecycle } from '../context/AppLifecycleContext';
@@ -97,8 +79,8 @@ function getGreeting(): string {
   return 'Selamat Malam';
 }
 
-/** Mini stat bento item (Soft 3D Clay KPI Card) */
-const StatBentoItem = React.memo(function StatBentoItem({
+/** Kartu metrik ringkas responsif */
+const MetricGridItem = React.memo(function MetricGridItem({
   label,
   value,
   suffix,
@@ -110,7 +92,7 @@ const StatBentoItem = React.memo(function StatBentoItem({
   label: string;
   value: number;
   suffix?: string;
-  icon: keyof typeof import('@expo/vector-icons').Ionicons.glyphMap;
+  icon: keyof typeof Ionicons.glyphMap;
   tone: 'lavender' | 'mint' | 'peach';
   glowColor: string;
   onPress?: () => void;
@@ -119,20 +101,61 @@ const StatBentoItem = React.memo(function StatBentoItem({
   return (
     <GlowCard
       glowColor={glowColor}
-      glowIntensity={0.22}
-      style={styles.statBentoCard}
-      innerStyle={[styles.statBentoInner, { backgroundColor: colors.surface }]}
+      borderRadius={16}
+      style={styles.metricGridItem}
+      innerStyle={[styles.metricGridInner, { backgroundColor: colors.surface }]}
       onPress={onPress}
       haptic
     >
-      <ClayIconBadge icon={icon} tone={tone} size={34} iconSize={17} />
+      <ClayIconBadge icon={icon} tone={tone} size={30} iconSize={15} />
       <CountUpText
         value={value}
         suffix={suffix}
-        style={[styles.statBentoValue, { color: colors.textPrimary }]}
-        duration={1000}
+        style={[styles.metricValue, { color: colors.textPrimary }]}
+        duration={900}
       />
-      <Text style={[styles.statBentoLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.metricLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </GlowCard>
+  );
+});
+
+/** Tile aksi cepat ringkas (ikon di atas, label pendek di bawah) */
+const QuickActionTile = React.memo(function QuickActionTile({
+  label,
+  icon,
+  tone,
+  glowColor,
+  onPress,
+  accessibilityLabel,
+}: {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  tone: 'primary' | 'sky' | 'mint' | 'peach';
+  glowColor: string;
+  onPress: () => void;
+  accessibilityLabel: string;
+}) {
+  const colors = useThemeColors();
+  return (
+    <GlowCard
+      glowColor={glowColor}
+      borderRadius={16}
+      style={styles.quickActionTile}
+      innerStyle={[styles.quickActionTileInner, { backgroundColor: colors.surface }]}
+      onPress={onPress}
+      haptic
+    >
+      <View accessible accessibilityLabel={accessibilityLabel} style={styles.quickActionContent}>
+        <ClayIconBadge icon={icon} tone={tone} size={36} iconSize={18} />
+        <Text
+          style={[styles.quickActionLabel, { color: colors.textPrimary }]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </View>
     </GlowCard>
   );
 });
@@ -163,31 +186,20 @@ const AlertItem = React.memo(function AlertItem({
 });
 
 export default function HomeScreen() {
-  const { isWide, cardWidth, horizontalPadding } = useResponsive();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { isWide, isLandscape, horizontalPadding } = useResponsive();
+  const isDesktopLayout = width >= 768 && height >= 500;
+  const isCompactLandscape = isLandscape && height < 500;
+
   const { user } = useAuth();
   const { displayName, defaultVehicle, favoriteParkingName } = useUserPreferences();
   const { resumeCounter } = useAppLifecycle();
   const router = useRouter();
   const colors = useThemeColors();
-  const { isDark } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
   const { unreadCount, notificationHistory } = useNotifications();
   const { isOffline } = useOnlineStatus();
-
-  const scrollY = useSharedValue(0);
-
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      scrollY.value = event.contentOffset.y;
-    },
-  });
-
-  const greetingAnimStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: interpolate(scrollY.value, [0, 120], [0, -8], Extrapolation.CLAMP),
-      },
-    ],
-  }));
 
   const [lastRefreshed, setLastRefreshed] = useState('Memuat...');
   const [dismissedAlerts, setDismissedAlerts] = useState<string[]>([]);
@@ -256,17 +268,18 @@ export default function HomeScreen() {
     () => areas.slice(0, isWide ? 6 : 3),
     [areas, isWide]
   );
-  const cardWideStyle = useMemo(
-    () => (isWide ? { width: cardWidth } : undefined),
-    [isWide, cardWidth]
-  );
+
+  // Hitung lebar kartu area parkir agar tetap presisi di landscape maupun desktop
+  const areaCardStyle = useMemo(() => {
+    if (!isWide) return undefined;
+    const availableShellWidth = Math.min(width - (isDesktopLayout ? 260 : 0), 960);
+    const innerWidth = availableShellWidth - horizontalPadding * 2;
+    const twoColWidth = Math.floor((innerWidth - 12) / 2);
+    return { width: Math.max(240, twoColWidth) };
+  }, [horizontalPadding, isDesktopLayout, isWide, width]);
 
   const navigateToParking = useCallback(
     () => router.push('/(tabs)/parking' as any),
-    [router]
-  );
-  const navigateToProfile = useCallback(
-    () => router.push('/(tabs)/profile' as any),
     [router]
   );
   const navigateToSettings = useCallback(
@@ -307,7 +320,6 @@ export default function HomeScreen() {
     []
   );
 
-  // Glow color berdasarkan occupancy
   const gaugeGlowColor =
     stats.occupancyPercent < 50
       ? '#22C55E'
@@ -317,132 +329,176 @@ export default function HomeScreen() {
           ? '#F97316'
           : '#EF4444';
 
+  const scrollPaddingBottom = isDesktopLayout
+    ? 80
+    : (isCompactLandscape ? 92 : 112) + insets.bottom;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" />
 
-      {/* ── SOFT CLAY HERO HEADER ── */}
-      <Animated.View
-        entering={FadeInDown.duration(550).springify()}
+      {/* ── COMPACT CLAY HEADER ── */}
+      <View
         style={[
           styles.gradientHeader,
-          { backgroundColor: isDark ? '#24224A' : '#6C5CE7' },
+          {
+            backgroundColor: isDark ? '#24224A' : '#6C5CE7',
+            paddingTop: Math.max(insets.top, 8) + (isCompactLandscape ? 2 : 6),
+            paddingBottom: isCompactLandscape ? 8 : 12,
+          },
         ]}
       >
         <View style={[styles.gradientOverlay1, isDark && { backgroundColor: '#312E81', opacity: 0.4 }]} />
         <View style={[styles.gradientOverlay2, isDark && { backgroundColor: '#2E1065', opacity: 0.3 }]} />
-        <ClayFloatingShapes variant="header" />
+        <ClayFloatingShapes variant="header" animated={!isCompactLandscape} />
 
-        <SafeAreaView>
-          <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
-            <View style={styles.headerTop}>
-              <View style={styles.logoRow}>
-                <View style={styles.logoMark}>
-                  <Text style={styles.logoMarkText}>P</Text>
-                </View>
-                <Text style={styles.headerBrandText}>PARKIN</Text>
+        <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
+          <View style={styles.headerTop}>
+            <View style={styles.logoRow}>
+              <View style={styles.logoMark}>
+                <Text style={styles.logoMarkText}>P</Text>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <AnimatedPressable
-                  onPress={navigateToNotifications}
-                  style={styles.headerIconBtn}
-                  accessibilityLabel="Pusat Notifikasi PARKIN"
-                  pressScale={0.88}
-                >
-                  <Ionicons name="notifications-outline" size={19} color={Colors.white} />
-                  {(unreadCount > 0 || notificationHistory.length > 0) && (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 7,
-                        right: 7,
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: '#6366F1',
-                        borderWidth: 1.5,
-                        borderColor: '#FFFFFF',
-                      }}
-                    />
-                  )}
-                </AnimatedPressable>
-                <AnimatedPressable
-                  onPress={navigateToScanner}
-                  style={[styles.headerIconBtn, { backgroundColor: 'rgba(255,255,255,0.22)' }]}
-                  accessibilityLabel="Pindai QR Tiket Parkir"
-                  pressScale={0.88}
-                >
-                  <Ionicons name="qr-code-outline" size={19} color={Colors.white} />
-                </AnimatedPressable>
-                <AnimatedPressable
-                  onPress={navigateToSettings}
-                  style={styles.headerIconBtn}
-                  accessibilityLabel="Pengaturan aplikasi"
-                  pressScale={0.88}
-                >
-                  <Ionicons name="settings-outline" size={19} color={Colors.white} />
-                </AnimatedPressable>
-                <AnimatedPressable
-                  onPress={navigateToProfile}
-                  style={styles.headerIconBtn}
-                  accessibilityLabel="Profil pengguna"
-                  pressScale={0.88}
-                >
-                  <Ionicons name="person-outline" size={19} color={Colors.white} />
-                </AnimatedPressable>
-              </View>
+              <Text style={styles.headerBrandText}>PARKIN</Text>
             </View>
-
-            <Animated.View style={[styles.greetingRow, greetingAnimStyle]}>
-              <View style={styles.greetingTextContainer}>
-                <Text style={styles.greetingLabel}>{greeting},</Text>
-                <Text style={styles.greetingText}>{firstName} 👋</Text>
-              </View>
-              <View style={styles.headerBadge}>
-                <PulseIndicator color="#34D399" size={7} />
-                <Text style={styles.headerBadgeText}>Real-Time</Text>
-              </View>
-            </Animated.View>
-
-            <View style={styles.prefChipRow}>
+            <View style={styles.headerActionsRow}>
               <AnimatedPressable
-                onPress={navigateToSettings}
-                style={styles.prefChip}
-                accessibilityLabel="Preferensi kendaraan default"
-                pressScale={0.95}
+                onPress={navigateToNotifications}
+                style={styles.headerIconBtn}
+                accessibilityLabel="Pusat Notifikasi PARKIN"
+                pressScale={0.88}
               >
-                <Ionicons
-                  name={defaultVehicle === 'mobil' ? 'car-outline' : 'bicycle-outline'}
-                  size={13}
-                  color={Colors.white}
-                />
-                <Text style={styles.prefChipText}>
-                  {defaultVehicle === 'mobil' ? 'Mobil' : 'Motor'}
-                </Text>
+                <Ionicons name="notifications-outline" size={17} color={Colors.white} />
+                {(unreadCount > 0 || notificationHistory.length > 0) && (
+                  <View style={styles.notifDot} />
+                )}
               </AnimatedPressable>
               <AnimatedPressable
-                onPress={navigateToSettings}
-                style={styles.prefChip}
-                accessibilityLabel="Area parkir favorit"
-                pressScale={0.95}
+                onPress={navigateToScanner}
+                style={[styles.headerIconBtn, styles.headerIconBtnHighlight]}
+                accessibilityLabel="Pindai QR Tiket Parkir"
+                pressScale={0.88}
               >
-                <Ionicons name="star" size={12} color="#FBBF24" />
-                <Text style={styles.prefChipText}>Favorit: {favoriteParkingName}</Text>
+                <Ionicons name="qr-code-outline" size={17} color={Colors.white} />
               </AnimatedPressable>
             </View>
           </View>
-        </SafeAreaView>
-      </Animated.View>
 
-      {/* ── SCROLLABLE CONTENT ── */}
-      <Animated.ScrollView
+          {isCompactLandscape ? (
+            <View style={styles.compactLandscapeRow}>
+              <Text style={styles.greetingCompactText} numberOfLines={1}>
+                {greeting}, {firstName} 👋
+              </Text>
+              <View style={styles.compactLandscapeChips}>
+                <AnimatedPressable
+                  onPress={navigateToSettings}
+                  style={styles.prefChip}
+                  accessibilityLabel="Preferensi kendaraan default"
+                  pressScale={0.95}
+                >
+                  <Ionicons
+                    name={defaultVehicle === 'mobil' ? 'car-outline' : 'bicycle-outline'}
+                    size={12}
+                    color={Colors.white}
+                  />
+                  <Text style={styles.prefChipText}>
+                    {defaultVehicle === 'mobil' ? 'Mobil' : 'Motor'}
+                  </Text>
+                </AnimatedPressable>
+                <AnimatedPressable
+                  onPress={navigateToSettings}
+                  style={styles.prefChip}
+                  accessibilityLabel="Area parkir favorit"
+                  pressScale={0.95}
+                >
+                  <Ionicons name="star" size={11} color="#FBBF24" />
+                  <Text style={styles.prefChipText}>{favoriteParkingName}</Text>
+                </AnimatedPressable>
+                <View style={styles.themeToggleChip}>
+                  <Ionicons
+                    name={isDark ? 'moon' : 'sunny'}
+                    size={12}
+                    color={isDark ? '#E0E7FF' : '#FDE68A'}
+                  />
+                  <Switch
+                    value={isDark}
+                    onValueChange={toggleTheme}
+                    trackColor={{ false: 'rgba(255,255,255,0.32)', true: '#A78BFA' }}
+                    thumbColor="#FFFFFF"
+                    style={styles.compactThemeSwitch}
+                    accessibilityLabel="Ubah mode gelap atau terang"
+                  />
+                </View>
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={styles.greetingRow}>
+                <View style={styles.greetingTextContainer}>
+                  <Text style={styles.greetingLabel}>{greeting},</Text>
+                  <Text style={styles.greetingText} numberOfLines={1}>
+                    {firstName} 👋
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.prefChipRow}>
+                <AnimatedPressable
+                  onPress={navigateToSettings}
+                  style={styles.prefChip}
+                  accessibilityLabel="Preferensi kendaraan default"
+                  pressScale={0.95}
+                >
+                  <Ionicons
+                    name={defaultVehicle === 'mobil' ? 'car-outline' : 'bicycle-outline'}
+                    size={12}
+                    color={Colors.white}
+                  />
+                  <Text style={styles.prefChipText}>
+                    {defaultVehicle === 'mobil' ? 'Mobil' : 'Motor'}
+                  </Text>
+                </AnimatedPressable>
+                <AnimatedPressable
+                  onPress={navigateToSettings}
+                  style={styles.prefChip}
+                  accessibilityLabel="Area parkir favorit"
+                  pressScale={0.95}
+                >
+                  <Ionicons name="star" size={11} color="#FBBF24" />
+                  <Text style={styles.prefChipText}>Favorit: {favoriteParkingName}</Text>
+                </AnimatedPressable>
+                <View style={styles.themeToggleChip}>
+                  <Ionicons
+                    name={isDark ? 'moon' : 'sunny'}
+                    size={12}
+                    color={isDark ? '#E0E7FF' : '#FDE68A'}
+                  />
+                  <Switch
+                    value={isDark}
+                    onValueChange={toggleTheme}
+                    trackColor={{ false: 'rgba(255,255,255,0.32)', true: '#A78BFA' }}
+                    thumbColor="#FFFFFF"
+                    style={styles.compactThemeSwitch}
+                    accessibilityLabel="Ubah mode gelap atau terang"
+                  />
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+      </View>
+
+      {/* ── SCROLLABLE CONTENT (Portrait & Landscape Safe) ── */}
+      <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingHorizontal: horizontalPadding },
+          {
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: scrollPaddingBottom,
+          },
         ]}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
+        nestedScrollEnabled={true}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -471,7 +527,7 @@ export default function HomeScreen() {
 
         {/* 3. PARTIAL ERROR BANNER */}
         {isError && areas.length > 0 && (
-          <Animated.View entering={FadeInDown.duration(400)} style={[styles.errorBanner, { borderColor: colors.danger + '40' }]}>
+          <View style={[styles.errorBanner, { borderColor: colors.danger + '40' }]}>
             <View style={styles.errorHeaderRow}>
               <Ionicons name="alert-circle" size={20} color={colors.danger} />
               <View style={styles.errorTextContainer}>
@@ -495,71 +551,73 @@ export default function HomeScreen() {
                 <Text style={[styles.demoBtnText, { color: colors.primary }]}>Demo Data</Text>
               </AnimatedPressable>
             </View>
-          </Animated.View>
+          </View>
         )}
 
-        {/* 4. SUCCESS STATE: Bento Grid Dashboard */}
+        {/* 4. SUCCESS STATE: Clean & Breathable Dashboard */}
         {areas.length > 0 && (
-          <StaggerList staggerDelay={70} initialDelay={100}>
-
-            {/* ── BENTO ROW 1: Circular Gauge (besar) + 2 Mini Stats ── */}
-            <View style={styles.bentoRow}>
-              {/* Kartu Utama — Circular Gauge */}
+          <>
+            {/* ── STATUS KAMPUS (Ringkas & Lega) ── */}
+            <View style={styles.section}>
               <GlowCard
                 glowColor={gaugeGlowColor}
-                glowIntensity={0.28}
-                glowRadius={28}
-                style={styles.bentoMainCard}
-                innerStyle={[styles.bentoMainInner, { backgroundColor: colors.surface }]}
+                borderRadius={18}
+                style={styles.statusCampusCard}
+                innerStyle={[styles.statusCampusInner, { backgroundColor: colors.surface }]}
                 onPress={navigateToParking}
               >
-                {/* Header */}
-                <View style={styles.bentoMainHeader}>
-                  <Text style={[styles.bentoMainTitle, { color: colors.textPrimary }]}>Status Kampus</Text>
-                  <AnimatedPressable
-                    onPress={handleRefresh}
-                    disabled={isOffline}
-                    style={[styles.refreshBtn, isOffline && { opacity: 0.55 }]}
-                    pressScale={0.85}
-                  >
-                    <Ionicons
-                      name={isOffline ? 'cloud-offline-outline' : 'refresh-outline'}
-                      size={14}
-                      color={isOffline ? colors.warning : colors.primary}
-                    />
-                  </AnimatedPressable>
-                </View>
+                <CircularGauge
+                  percent={stats.occupancyPercent}
+                  size={92}
+                  strokeWidth={9}
+                  label="Terisi"
+                  sublabel={lastRefreshed}
+                />
 
-                {/* Circular Gauge */}
-                <View style={styles.gaugeWrapper}>
-                  <CircularGauge
+                <View style={styles.statusCampusInfo}>
+                  <View style={styles.statusCampusHeader}>
+                    <Text style={[styles.statusCampusTitle, { color: colors.textPrimary }]}>
+                      Status Kampus
+                    </Text>
+                    <AnimatedPressable
+                      onPress={handleRefresh}
+                      disabled={isOffline}
+                      style={[
+                        styles.refreshBtn,
+                        { backgroundColor: colors.surfaceSoft },
+                        isOffline && { opacity: 0.55 },
+                      ]}
+                      pressScale={0.85}
+                      accessibilityLabel="Segarkan status parkir"
+                    >
+                      <Ionicons
+                        name={isOffline ? 'cloud-offline-outline' : 'refresh-outline'}
+                        size={14}
+                        color={isOffline ? colors.warning : colors.primary}
+                      />
+                    </AnimatedPressable>
+                  </View>
+
+                  <View style={styles.availableRow}>
+                    <Text style={[styles.availableNum, { color: colors.textPrimary }]}>
+                      {stats.totalAvailable}
+                    </Text>
+                    <Text style={[styles.availableLabel, { color: colors.textSecondary }]}>
+                      {' '}slot tersedia dari {stats.totalCapacity}
+                    </Text>
+                  </View>
+
+                  <ClayProgressBar
                     percent={stats.occupancyPercent}
-                    size={120}
-                    strokeWidth={10}
-                    label="Terisi"
-                    sublabel={lastRefreshed}
+                    height={7}
+                    style={{ marginTop: 8 }}
                   />
                 </View>
-
-                {/* Available slots + Clay Progress Bar */}
-                <View style={styles.availableRow}>
-                  <Text style={[styles.availableNum, { color: colors.textPrimary }]}>
-                    {stats.totalAvailable}
-                  </Text>
-                  <Text style={[styles.availableLabel, { color: colors.textSecondary }]}>
-                    {' '}slot tersedia
-                  </Text>
-                </View>
-                <ClayProgressBar
-                  percent={stats.occupancyPercent}
-                  height={8}
-                  style={{ marginTop: 10 }}
-                />
               </GlowCard>
 
-              {/* Mini stats kolom kanan */}
-              <View style={styles.bentoSideCol}>
-                <StatBentoItem
+              {/* ── METRICS GRID (flexDirection: 'row', flexWrap: 'wrap') ── */}
+              <View style={styles.metricsGrid}>
+                <MetricGridItem
                   label="Total Slot"
                   value={stats.totalCapacity}
                   icon="grid-outline"
@@ -567,7 +625,7 @@ export default function HomeScreen() {
                   glowColor={colors.primary}
                   onPress={navigateToParking}
                 />
-                <StatBentoItem
+                <MetricGridItem
                   label="Area Aktif"
                   value={areas.length}
                   suffix=" area"
@@ -576,7 +634,7 @@ export default function HomeScreen() {
                   glowColor={colors.mint}
                   onPress={navigateToParking}
                 />
-                <StatBentoItem
+                <MetricGridItem
                   label="Prediksi"
                   value={stats.occupancyPercent > 70 ? stats.occupancyPercent - 10 : stats.occupancyPercent + 5}
                   suffix="%"
@@ -588,108 +646,56 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            {/* ── QUICK ACTION: SCAN QR TIKET PARKIR ── */}
+            {/* ── QUICK ACTIONS GRID (4-Across Compact Grid) ── */}
             <View style={styles.section}>
-              <ClayCard
-                index={1}
-                onPress={navigateToScanner}
-                padding={14}
-                style={{ width: '100%' }}
-                innerStyle={styles.quickActionRow}
-              >
-                <ShimmerSweep
-                  delayMs={2200}
-                  durationMs={950}
-                  sheenColor={isDark ? 'rgba(123, 110, 246, 0.16)' : 'rgba(108, 92, 231, 0.1)'}
+              <Text style={[styles.sectionTitle, styles.sectionTitleCompact, { color: colors.textPrimary }]}>
+                Aksi Cepat
+              </Text>
+              <View style={styles.quickActionsGrid}>
+                <QuickActionTile
+                  label="Scan QR"
+                  icon="scan-outline"
+                  tone="primary"
+                  glowColor={colors.primary}
+                  onPress={navigateToScanner}
+                  accessibilityLabel="Scan QR Tiket Parkir"
                 />
-                <ClayIconBadge icon="scan-outline" tone="primary" size={46} iconSize={23} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
-                    Scan QR Tiket Parkir
-                  </Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                    Check-in & Check-out instan dengan sensor kamera
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.quickActionPill,
-                    getClayShadow('button', isDark),
-                    { backgroundColor: colors.primary },
-                  ]}
-                >
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Pindai</Text>
-                </View>
-              </ClayCard>
-            </View>
-
-            {/* ── QUICK ACTION: OPERASIONAL PARKIR ── */}
-            <View style={styles.section}>
-              <ClayCard
-                index={2}
-                onPress={navigateToParkingApi}
-                padding={14}
-                style={{ width: '100%' }}
-                innerStyle={styles.quickActionRow}
-              >
-                <ClayIconBadge icon="cloud-download-outline" tone="sky" size={46} iconSize={23} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
-                    Async API Parkir
-                  </Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                    Kelola tugas operasional & data parkir real-time
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.quickActionPill,
-                    getClayShadow('soft', isDark),
-                    { backgroundColor: colors.primarySoft },
-                  ]}
-                >
-                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>Buka</Text>
-                </View>
-              </ClayCard>
-            </View>
-
-            {/* ── QUICK ACTION: PETA & LOKASI GPS ── */}
-            <View style={styles.section}>
-              <ClayCard
-                index={3}
-                onPress={navigateToLocation}
-                padding={14}
-                style={{ width: '100%' }}
-                innerStyle={styles.quickActionRow}
-              >
-                <ClayIconBadge icon="map-outline" tone="mint" size={46} iconSize={23} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>
-                    Peta & Lokasi GPS
-                  </Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
-                    GPS, Peta Kampus & Geofencing
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.quickActionPill,
-                    getClayShadow('soft', isDark),
-                    { backgroundColor: colors.mintBg },
-                  ]}
-                >
-                  <Text style={{ color: colors.mint, fontSize: 12, fontWeight: '700' }}>Buka</Text>
-                </View>
-              </ClayCard>
+                <QuickActionTile
+                  label="Async API"
+                  icon="cloud-download-outline"
+                  tone="sky"
+                  glowColor={colors.sky}
+                  onPress={navigateToParkingApi}
+                  accessibilityLabel="Buka Async API Parkir"
+                />
+                <QuickActionTile
+                  label="Peta GPS"
+                  icon="map-outline"
+                  tone="mint"
+                  glowColor={colors.mint}
+                  onPress={navigateToLocation}
+                  accessibilityLabel="Buka Peta dan Lokasi GPS"
+                />
+                <QuickActionTile
+                  label="Notifikasi"
+                  icon="notifications-outline"
+                  tone="peach"
+                  glowColor={colors.peach}
+                  onPress={navigateToNotifications}
+                  accessibilityLabel="Buka Pusat Notifikasi"
+                />
+              </View>
             </View>
 
             {/* ── VEHICLE FILTER TOGGLE ── */}
             <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Filter Kendaraan</Text>
+              <Text style={[styles.sectionTitle, styles.sectionTitleCompact, { color: colors.textPrimary }]}>
+                Filter Kendaraan
+              </Text>
               <AnimatedVehicleToggle value={vehicleFilter} onChange={setVehicleFilter} />
             </View>
 
-            {/* ── PIN LOKASI PARKIRKU (dengan PulseRing) ── */}
+            {/* ── PIN LOKASI PARKIRKU ── */}
             <View style={styles.section}>
               <ParkingPinWidget />
             </View>
@@ -703,7 +709,7 @@ export default function HomeScreen() {
                     <Text style={styles.alertCountText}>{alertAreas.length}</Text>
                   </View>
                 </View>
-                <StaggerList staggerDelay={60}>
+                <View style={{ gap: 10 }}>
                   {alertAreas.map((area) => (
                     <AlertItem
                       key={area.id}
@@ -715,11 +721,11 @@ export default function HomeScreen() {
                       onViewAlternative={navigateToParking}
                     />
                   ))}
-                </StaggerList>
+                </View>
               </View>
             )}
 
-            {/* ── AREA PARKIR — Horizontal Bento style ── */}
+            {/* ── AREA PARKIR ── */}
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Area Parkir</Text>
@@ -728,7 +734,7 @@ export default function HomeScreen() {
                 </AnimatedPressable>
               </View>
 
-              <View style={isWide ? { flexDirection: 'row', flexWrap: 'wrap', gap: 14 } : { gap: 10 }}>
+              <View style={isWide ? styles.areasGridWide : styles.areasListMobile}>
                 {visibleAreas.map((area) => (
                   <ParkingCard
                     key={area.id}
@@ -736,7 +742,7 @@ export default function HomeScreen() {
                     onPress={handleCardPress}
                     compact={false}
                     vehicleType={vehicleFilter}
-                    style={cardWideStyle}
+                    style={areaCardStyle}
                   />
                 ))}
               </View>
@@ -773,36 +779,9 @@ export default function HomeScreen() {
                 />
               </View>
             )}
-
-          </StaggerList>
+          </>
         )}
-
-        <View style={[styles.bottomSpacer, isWide ? styles.bottomSpacerDesktop : styles.bottomSpacerMobile]} />
-      </Animated.ScrollView>
-
-      {/* Floating Action Button: Scan Tiket Parkir */}
-      <Animated.View
-        entering={FadeInUp.delay(260).springify()}
-        style={[
-          styles.fabPositioner,
-          isWide ? styles.floatingScanFabDesktop : styles.floatingScanFabMobile,
-        ]}
-      >
-        <AnimatedPressable
-          onPress={navigateToScanner}
-          style={[
-            styles.floatingScanFab,
-            getClayShadow('button', isDark),
-            { backgroundColor: colors.primary },
-          ]}
-          pressScale={0.92}
-          haptic
-          accessibilityLabel="Pindai QR Tiket Parkir"
-        >
-          <Ionicons name="scan" size={20} color="#FFFFFF" />
-          <Text style={styles.floatingScanFabText}>Pindai Tiket</Text>
-        </AnimatedPressable>
-      </Animated.View>
+      </ScrollView>
     </View>
   );
 }
@@ -812,19 +791,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  // ─── Soft Clay Header ──────────────────────────────────────────
+  // ─── Compact Clay Header ────────────────────────────────────────
   gradientHeader: {
     backgroundColor: '#6C5CE7',
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    paddingBottom: Spacing.xl,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     position: 'relative',
     overflow: 'hidden',
     shadowColor: '#5B4FD9',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.24,
-    shadowRadius: 22,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 6,
   },
   gradientOverlay1: {
     position: 'absolute',
@@ -847,69 +825,145 @@ const styles = StyleSheet.create({
     opacity: 0.35,
     borderTopRightRadius: 100,
   },
-  headerInner: { maxWidth: 960, width: '100%', alignSelf: 'center' },
-  headerTop: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', paddingTop: 10,
+  headerInner: {
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
   },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  logoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   logoMark: {
-    width: 36, height: 36, borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.24)',
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.38)',
-    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.38)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logoMarkText: {
-    fontSize: 18, fontWeight: FontWeight.extrabold,
-    color: Colors.white, letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.white,
+    letterSpacing: 0.5,
   },
   headerBrandText: {
-    fontSize: FontSize.lg, fontWeight: FontWeight.extrabold,
-    color: Colors.white, letterSpacing: 2,
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.white,
+    letterSpacing: 1.8,
+  },
+  headerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   headerIconBtn: {
-    width: 42, height: 42,
+    width: 34,
+    height: 34,
     backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 15, borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.32)',
-    alignItems: 'center', justifyContent: 'center',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerIconBtnHighlight: {
+    backgroundColor: 'rgba(255,255,255,0.26)',
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#6366F1',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
   greetingRow: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'flex-end', marginTop: Spacing.xl, marginBottom: Spacing.sm,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 8,
   },
-  greetingTextContainer: { flex: 1 },
+  greetingTextContainer: {
+    flex: 1,
+  },
   greetingLabel: {
-    fontSize: FontSize.sm, color: 'rgba(255,255,255,0.75)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.8)',
     fontWeight: FontWeight.medium,
   },
   greetingText: {
-    fontSize: 26, fontWeight: FontWeight.extrabold,
-    color: Colors.white, marginTop: 2, letterSpacing: -0.5,
+    fontSize: 20,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.white,
+    marginTop: 1,
+    letterSpacing: -0.3,
   },
-  headerBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 12, paddingVertical: 6,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+  compactLandscapeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
   },
-  headerBadgeText: {
-    fontSize: FontSize.xs, color: Colors.white, fontWeight: FontWeight.semibold,
+  greetingCompactText: {
+    fontSize: 16,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.white,
+    letterSpacing: -0.2,
+  },
+  compactLandscapeChips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   prefChipRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
+    gap: 6,
+    marginTop: 6,
+  },
+  themeToggleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    paddingLeft: 8,
+    paddingRight: 4,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  compactThemeSwitch: {
+    transform: [{ scaleX: 0.72 }, { scaleY: 0.72 }],
+    marginVertical: -4,
+    marginRight: -4,
   },
   prefChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: BorderRadius.full,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
@@ -920,51 +974,49 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
 
-  // ─── Scroll ────────────────────────────────────────────────────
-  scroll: { flex: 1 },
+  // ─── Scroll ─────────────────────────────────────────────────────
+  scroll: {
+    flex: 1,
+  },
   content: {
-    paddingTop: Spacing.lg, paddingBottom: 0,
-    maxWidth: 960, width: '100%', alignSelf: 'center',
+    flexGrow: 1,
+    paddingTop: 14,
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
   },
 
-  // ─── Bento Grid ────────────────────────────────────────────────
-  bentoRow: {
+  // ─── Status Kampus & Responsive Metrics Grid ────────────────────
+  statusCampusCard: {
+    width: '100%',
+  },
+  statusCampusInner: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: Spacing.xl,
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
   },
-  // Kartu utama (kiri, lebih lebar)
-  bentoMainCard: {
-    flex: 1.35,
-    minHeight: 240,
-  },
-  bentoMainInner: {
-    padding: Spacing.md,
+  statusCampusInfo: {
     flex: 1,
-    minHeight: 240,
+    justifyContent: 'center',
   },
-  bentoMainHeader: {
+  statusCampusHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.sm,
   },
-  bentoMainTitle: {
-    fontSize: FontSize.sm,
+  statusCampusTitle: {
+    fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
-  },
-  gaugeWrapper: {
-    alignItems: 'center',
-    marginVertical: Spacing.sm,
   },
   availableRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'center',
-    marginTop: Spacing.sm,
+    flexWrap: 'wrap',
+    marginTop: 4,
   },
   availableNum: {
-    fontSize: FontSize.xl,
+    fontSize: 22,
     fontWeight: FontWeight.extrabold,
   },
   availableLabel: {
@@ -972,133 +1024,185 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
   },
   refreshBtn: {
-    width: 28, height: 28, borderRadius: BorderRadius.sm,
-    alignItems: 'center', justifyContent: 'center',
-  },
-
-  // Kolom kanan (3 mini card vertikal)
-  bentoSideCol: {
-    flex: 1,
-    gap: 10,
-  },
-  statBentoCard: {
-    flex: 1,
-  },
-  statBentoInner: {
-    padding: Spacing.sm,
-    flex: 1,
+    width: 28,
+    height: 28,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    minHeight: 70,
   },
-  statBentoValue: {
+  metricsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 10,
+  },
+  metricGridItem: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 94,
+    width: undefined,
+  },
+  metricGridInner: {
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: 82,
+  },
+  metricValue: {
     fontSize: FontSize.md,
     fontWeight: FontWeight.extrabold,
     textAlign: 'center',
   },
-  statBentoLabel: {
-    fontSize: 9,
+  metricLabel: {
+    fontSize: 10,
     fontWeight: FontWeight.medium,
     textAlign: 'center',
   },
-  quickActionRow: {
+
+  // ─── Quick Actions 4-Across Grid ────────────────────────────────
+  quickActionsGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    position: 'relative',
-    overflow: 'hidden',
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  quickActionPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: ClayRadius.pill,
+  quickActionTile: {
+    flexGrow: 1,
+    flexBasis: '22%',
+    minWidth: 74,
+    width: undefined,
+  },
+  quickActionTileInner: {
+    paddingVertical: 11,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickActionContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  quickActionLabel: {
+    fontSize: 11,
+    fontWeight: FontWeight.bold,
+    textAlign: 'center',
   },
 
-  // ─── Sections ─────────────────────────────────────────────────
-  section: { marginBottom: Spacing.xl },
+  // ─── Sections ───────────────────────────────────────────────────
+  section: {
+    marginBottom: 16,
+  },
   sectionHeaderRow: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: Spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: FontSize.lg, fontWeight: FontWeight.bold,
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+  },
+  sectionTitleCompact: {
+    marginBottom: 8,
   },
   alertCountBadge: {
-    minWidth: 22, height: 22, borderRadius: 11,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: Colors.danger,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 6,
   },
   alertCountText: {
-    fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold,
+    fontSize: 11,
+    color: Colors.white,
+    fontWeight: FontWeight.bold,
   },
   viewAllText: {
-    fontSize: FontSize.sm, fontWeight: FontWeight.semibold,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+  },
+  areasGridWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  areasListMobile: {
+    gap: 8,
   },
   showMoreBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: Spacing.md, gap: 4, borderRadius: BorderRadius.lg,
-    borderWidth: 1, borderStyle: 'dashed', marginTop: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    gap: 4,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    marginTop: 6,
   },
   showMoreText: {
-    fontSize: FontSize.sm, fontWeight: FontWeight.semibold,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
   },
-  bottomSpacer: { height: 32 },
-  // Extra clearance for bottom tab bar (64+8 = 72) + FAB (44) + gap (16) = 132; round to 140
-  bottomSpacerMobile: { height: 140 },
-  bottomSpacerDesktop: { height: 50 },
 
-  // ─── Error Banner ──────────────────────────────────────────────
+  // ─── Error Banner ───────────────────────────────────────────────
   errorBanner: {
-    borderRadius: BorderRadius.lg, padding: Spacing.md,
-    borderWidth: 1, marginBottom: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    marginBottom: 16,
     backgroundColor: 'rgba(239,68,68,0.08)',
   },
-  errorHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
-  errorTextContainer: { flex: 1 },
-  errorTitle: {
-    fontSize: FontSize.sm, fontWeight: FontWeight.bold, marginBottom: 2,
+  errorHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
   },
-  errorDesc: { fontSize: FontSize.xs, lineHeight: 18 },
-  errorBtnRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm },
+  errorTextContainer: {
+    flex: 1,
+  },
+  errorTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+    marginBottom: 2,
+  },
+  errorDesc: {
+    fontSize: FontSize.xs,
+    lineHeight: 18,
+  },
+  errorBtnRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: 8,
+  },
   retryBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: Spacing.md, paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
     borderRadius: BorderRadius.sm,
   },
   retryBtnText: {
-    fontSize: FontSize.xs, color: Colors.white, fontWeight: FontWeight.semibold,
+    fontSize: FontSize.xs,
+    color: Colors.white,
+    fontWeight: FontWeight.semibold,
   },
   demoBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: Spacing.md, paddingVertical: 6,
-    borderRadius: BorderRadius.sm, borderWidth: 1,
-  },
-  demoBtnText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  fabPositioner: {
-    position: 'absolute',
-    zIndex: 90,
-  },
-  floatingScanFab: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    paddingHorizontal: 20,
-    borderRadius: ClayRadius.pill,
+    gap: 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
   },
-  floatingScanFabMobile: {
-    bottom: Platform.OS === 'ios' ? 104 : 92,
-    right: 20,
-  },
-  floatingScanFabDesktop: {
-    bottom: 28,
-    right: 28,
-  },
-  floatingScanFabText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
+  demoBtnText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.semibold,
   },
 });

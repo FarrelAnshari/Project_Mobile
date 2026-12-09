@@ -44,7 +44,7 @@ import {
 } from '../constants/theme';
 import { useAppLifecycle } from '../context/AppLifecycleContext';
 import { useAuth } from '../context/AuthContext';
-import { ThemeMode, useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import {
   DefaultVehicleType,
@@ -82,12 +82,6 @@ function mapAppStateLabel(state: string): string {
   return state;
 }
 
-const THEME_OPTIONS: SegmentedOption<ThemeMode>[] = [
-  { value: 'light', label: 'Terang', icon: 'sunny-outline' },
-  { value: 'dark', label: 'Gelap', icon: 'moon-outline' },
-  { value: 'system', label: 'Sistem', icon: 'phone-portrait-outline' },
-];
-
 const VEHICLE_OPTIONS: SegmentedOption<DefaultVehicleType>[] = [
   { value: 'motor', label: 'Motor', icon: 'bicycle-outline' },
   { value: 'mobil', label: 'Mobil', icon: 'car-outline' },
@@ -97,7 +91,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { horizontalPadding } = useResponsive();
   const { user } = useAuth();
-  const { themeMode, isDark, setThemeMode } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
   const colors = useThemeColors();
   const toast = useToast();
 
@@ -405,24 +399,50 @@ export default function SettingsScreen() {
                   )}
                 </View>
 
-                {/* Tema Aplikasi */}
-                <Text
-                  style={[styles.fieldLabel, { color: colors.textSecondary }]}
+                {/* Mode Gelap Toggle */}
+                <View
+                  style={[
+                    styles.themeSwitchRow,
+                    { borderBottomColor: colors.borderLight },
+                  ]}
                 >
-                  Tema Aplikasi
-                </Text>
-                <AnimatedSegmentedControl<ThemeMode>
-                  value={themeMode}
-                  options={THEME_OPTIONS}
-                  onChange={(mode) => {
-                    const selected = THEME_OPTIONS.find((m) => m.value === mode);
-                    setThemeMode(mode);
-                    toast.info(
-                      `Tampilan disetel ke ${selected?.label ?? mode}.`,
-                      { title: 'Tema Diubah' }
-                    );
-                  }}
-                />
+                  <View style={styles.switchTextWrap}>
+                    <Text
+                      style={[styles.switchTitle, { color: colors.textPrimary }]}
+                    >
+                      Mode Gelap
+                    </Text>
+                    <Text
+                      style={[
+                        styles.switchSub,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {isDark
+                        ? 'Tema gelap aktif (nyaman di mata)'
+                        : 'Tema terang aktif'}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={isDark}
+                    onValueChange={() => {
+                      const nextDark = !isDark;
+                      toggleTheme();
+                      toast.info(
+                        nextDark
+                          ? 'Mode Gelap diaktifkan.'
+                          : 'Mode Terang diaktifkan.',
+                        { title: 'Tema Diubah' }
+                      );
+                    }}
+                    trackColor={{
+                      false: colors.border,
+                      true: colors.primary + '80',
+                    }}
+                    thumbColor={isDark ? colors.primary : colors.surface}
+                    accessibilityLabel="Saklar mode gelap"
+                  />
+                </View>
 
                 {/* Kendaraan Default */}
                 <Text
@@ -1082,6 +1102,14 @@ const styles = StyleSheet.create({
   areaChipText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.semibold,
+  },
+  themeSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    paddingBottom: Spacing.md,
+    borderBottomWidth: 1,
   },
   switchRow: {
     flexDirection: 'row',

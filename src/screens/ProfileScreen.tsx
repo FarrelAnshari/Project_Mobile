@@ -68,7 +68,7 @@ export default function ProfileScreen() {
   const { user, logout, changePassword } = useAuth();
   const { displayName, defaultVehicle, favoriteParkingName, updateDisplayName } = useUserPreferences();
   const toast = useToast();
-  const { themeMode, isDark, colors, setThemeMode, toggleTheme } = useTheme();
+  const { isDark, colors, toggleTheme } = useTheme();
   const { isOffline } = useOnlineStatus();
 
   // Settings state
@@ -440,47 +440,8 @@ export default function ProfileScreen() {
               value={isDark}
               onValueChange={toggleTheme}
               accessibilityLabel="Saklar mode gelap"
+              isLast
             />
-            <View style={[styles.themePillsRow, { borderTopColor: colors.borderLight }]}>
-              <Text style={[styles.themePillsLabel, { color: colors.textSecondary }]}>Preferensi Tema</Text>
-              <View style={styles.themePillsGroup}>
-                {(['system', 'light', 'dark'] as const).map((mode) => {
-                  const active = themeMode === mode;
-                  const modeLabel = mode === 'system' ? 'Sistem' : mode === 'light' ? 'Terang' : 'Gelap';
-                  const modeIcon = mode === 'system' ? 'phone-portrait-outline' : mode === 'light' ? 'sunny' : 'moon';
-                  return (
-                    <TouchableOpacity
-                      key={mode}
-                      onPress={() => setThemeMode(mode)}
-                      style={[
-                        styles.themePillBtn,
-                        {
-                          borderColor: active ? colors.primary : colors.border,
-                          backgroundColor: active ? (isDark ? colors.primaryDark : colors.primary) : colors.background,
-                        },
-                      ]}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Pilih tema ${modeLabel}`}
-                    >
-                      <Ionicons
-                        name={modeIcon as any}
-                        size={13}
-                        color={active ? '#FFFFFF' : colors.textSecondary}
-                      />
-                      <Text
-                        style={[
-                          styles.themePillBtnText,
-                          { color: active ? '#FFFFFF' : colors.textPrimary },
-                        ]}
-                      >
-                        {modeLabel}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
           </View>
         </View>
 
@@ -1261,35 +1222,6 @@ const styles = StyleSheet.create({
   settingRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
-  },
-  themePillsRow: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    gap: Spacing.sm,
-  },
-  themePillsLabel: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.medium,
-    marginBottom: 4,
-  },
-  themePillsGroup: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  themePillBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-  },
-  themePillBtnText: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.semibold,
   },
   settingTextBlock: { flex: 1 },
   settingLabel: {
