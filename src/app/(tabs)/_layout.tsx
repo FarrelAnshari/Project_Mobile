@@ -7,6 +7,10 @@
  */
 
 import { Tabs, useRouter, usePathname } from 'expo-router';
+
+type TabBarRenderProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
+>[0];
 import {
   Platform,
   StyleSheet,
@@ -34,14 +38,9 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  withTiming,
-  withRepeat,
   withSequence,
-  interpolate,
-  Extrapolation,
-  runOnJS,
 } from 'react-native-reanimated';
-import { useEffect, useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 
 function triggerHaptic() {
@@ -68,93 +67,64 @@ const TABS: TabDef[] = [
 ];
 
 // ─────────────────────────────────────────────────────────────
-// Mobile Pulsing Dot Indicator
+// Mobile Active Dot Indicator (static lightweight dot)
 // ─────────────────────────────────────────────────────────────
-function PulsingDot({ color }: { color: string }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.value = withRepeat(
-      withSequence(withTiming(1.7, { duration: 700 }), withTiming(1, { duration: 700 })),
-      -1,
-      false
-    );
-    return () => {
-      cancelAnimation(pulse);
-    };
-  }, [pulse]);
-  const anim = useAnimatedStyle(() => ({
-    transform: [{ scale: pulse.value }],
-    opacity: interpolate(pulse.value, [1, 1.7], [0.85, 0.15], Extrapolation.CLAMP),
-  }));
-  return <Animated.View style={[styles.pulsingDot, { backgroundColor: color }, anim]} />;
-}
+const ActiveTabDot = React.memo(function ActiveTabDot({ color }: { color: string }) {
+  return <View style={[styles.pulsingDot, { backgroundColor: color }]} />;
+});
 
 // ─────────────────────────────────────────────────────────────
 // Mobile Animated Tab Item
 // ─────────────────────────────────────────────────────────────
-function AnimatedTabItem({
+const AnimatedTabItem = React.memo(function AnimatedTabItem({
   tab,
   focused,
-  onPress,
+  onSelectTab,
   activeColor,
   inactiveColor,
 }: {
   tab: TabDef;
   focused: boolean;
-  onPress?: () => void;
+  onSelectTab: (tabName: string) => void;
   activeColor: string;
   inactiveColor: string;
 }) {
   const pressScale     = useSharedValue(1);
   const iconScale      = useSharedValue(focused ? 1.12 : 1);
-  const labelOpacity   = useSharedValue(focused ? 1 : 0.55);
   const indicatorScale = useSharedValue(focused ? 1 : 0);
-  const glowOpacity    = useSharedValue(focused ? 1 : 0);
-  const glowPulse      = useSharedValue(1);
 
   useEffect(() => {
     iconScale.value      = focused
       ? withSequence(
-          withSpring(1.22, MotionTokens.springBouncy),
+          withSpring(1.2, MotionTokens.springBouncy),
           withSpring(1.1, MotionTokens.springFluid)
         )
       : withSpring(1, MotionTokens.springFluid);
-    labelOpacity.value   = withTiming(focused ? 1 : 0.65,  { duration: 200 });
-    indicatorScale.value = withSpring(focused ? 1 : 0,     MotionTokens.springBouncy);
-    glowOpacity.value    = withTiming(focused ? 1 : 0,     { duration: 250 });
-    if (focused && tab.isCenter) {
-      glowPulse.value = withRepeat(
-        withSequence(withTiming(1.3, { duration: 1100 }), withTiming(1, { duration: 1100 })),
-        -1,
-        false
-      );
-    } else {
-      glowPulse.value = withTiming(1, { duration: 300 });
-    }
+    indicatorScale.value = withSpring(focused ? 1 : 0, MotionTokens.springBouncy);
+  }, [focused, iconScale, indicatorScale]);
+
+  useEffect(() => {
     return () => {
-      cancelAnimation(glowPulse);
+      cancelAnimation(pressScale);
+      cancelAnimation(iconScale);
+      cancelAnimation(indicatorScale);
     };
-  }, [focused, glowOpacity, glowPulse, iconScale, indicatorScale, labelOpacity, tab.isCenter]);
+  }, [iconScale, indicatorScale, pressScale]);
 
   const handlePress = useCallback(() => {
     pressScale.value = withSequence(
       withSpring(0.85, { damping: 10, stiffness: 420 }),
       withSpring(1,    { damping: 12, stiffness: 260 })
     );
-    runOnJS(triggerHaptic)();
-    onPress?.();
-  }, [onPress, pressScale]);
+    triggerHaptic();
+    onSelectTab(tab.name);
+  }, [onSelectTab, pressScale, tab.name]);
 
   const wrapAnim      = useAnimatedStyle(() => ({ transform: [{ scale: pressScale.value }] }));
   const iconAnim      = useAnimatedStyle(() => ({ transform: [{ scale: iconScale.value }] }));
-  const labelAnim     = useAnimatedStyle(() => ({ opacity: labelOpacity.value }));
   const indicatorAnim = useAnimatedStyle(() => ({
     transform: [{ scaleX: indicatorScale.value }],
     opacity: indicatorScale.value,
-  }));
-  const glowAnim = useAnimatedStyle(() => ({
-    opacity: glowOpacity.value,
-    transform: [{ scale: glowPulse.value }],
   }));
 
   if (tab.isCenter) {
@@ -166,10 +136,12 @@ function AnimatedTabItem({
         accessibilityRole="button"
       >
         <Animated.View style={[styles.centerInner, wrapAnim]}>
-          <Animated.View
-            style={[styles.glowRing, { backgroundColor: activeColor }, glowAnim]}
-            pointerEvents="none"
-          />
+          {focused && (
+            <View
+              style={[styles.glowRing, { backgroundColor: activeColor }]}
+              pointerEvents="none"
+            />
+          )}
           <Animated.View
             style={[
               styles.centerBadge,
@@ -179,18 +151,17 @@ function AnimatedTabItem({
           >
             <Ionicons name={focused ? tab.iconFocused : tab.icon} size={26} color="#FFF" />
           </Animated.View>
-          <Animated.Text
+          <Text
             numberOfLines={1}
             style={[
               styles.tabLabel,
-              { color: focused ? activeColor : inactiveColor },
+              { color: focused ? activeColor : inactiveColor, opacity: focused ? 1 : 0.65 },
               focused && styles.tabLabelActive,
-              labelAnim,
             ]}
           >
             {tab.label}
-          </Animated.Text>
-          {focused && <PulsingDot color={activeColor} />}
+          </Text>
+          {focused && <ActiveTabDot color={activeColor} />}
         </Animated.View>
       </Pressable>
     );
@@ -215,53 +186,57 @@ function AnimatedTabItem({
             color={focused ? activeColor : inactiveColor}
           />
         </Animated.View>
-        <Animated.Text
+        <Text
           numberOfLines={1}
           style={[
             styles.tabLabel,
-            { color: focused ? activeColor : inactiveColor },
+            { color: focused ? activeColor : inactiveColor, opacity: focused ? 1 : 0.65 },
             focused && styles.tabLabelActive,
-            labelAnim,
           ]}
         >
           {tab.label}
-        </Animated.Text>
-        {focused && <PulsingDot color={activeColor} />}
+        </Text>
+        {focused && <ActiveTabDot color={activeColor} />}
       </Animated.View>
     </Pressable>
   );
-}
+});
 
 // ─────────────────────────────────────────────────────────────
 // Custom Mobile Bottom Tab Bar
-// Renders outside <Tabs> so Expo Router never allocates a hidden
-// scanner slot — all 5 items get exactly 1/5 of bar width.
+// Diterima oleh <Tabs tabBar={...}> sehingga pindah tab langsung
+// memakai navigateToTab tanpa router.replace() / URL re-render.
 // ─────────────────────────────────────────────────────────────
-function CustomTabBar({
+const CustomTabBar = React.memo(function CustomTabBar({
+  state,
+  navigateToTab,
   activeColor,
   inactiveColor,
   barBg,
   border,
 }: {
+  state: TabBarRenderProps['state'];
+  navigateToTab: TabBarRenderProps['navigateToTab'];
   activeColor: string;
   inactiveColor: string;
   barBg: string;
   border: string;
 }) {
-  const router   = useRouter();
-  const pathname = usePathname();
   const { isDark } = useTheme();
-  const clayDockShadow = getClayShadow('card', isDark);
+  const clayDockShadow = useMemo(() => getClayShadow('card', isDark), [isDark]);
 
-  const currentTab = (() => {
-    const seg = pathname.split('/').filter(Boolean).pop() || 'index';
-    return TABS.some(t => t.name === seg) ? seg : 'index';
-  })();
+  const currentTab = state.routes[state.index]?.name ?? 'index';
 
-  const handleTabPress = (tabName: string) => {
-    const target = tabName === 'index' ? '/(tabs)' : `/(tabs)/${tabName}`;
-    router.replace(target as any);
-  };
+  const handleTabPress = useCallback(
+    (tabName: string) => {
+      if (tabName === currentTab) return;
+      const targetRoute = state.routes.find((r) => r.name === tabName);
+      if (targetRoute) {
+        navigateToTab(targetRoute.key);
+      }
+    },
+    [currentTab, navigateToTab, state.routes]
+  );
 
   return (
     <View
@@ -276,35 +251,52 @@ function CustomTabBar({
           key={tab.name}
           tab={tab}
           focused={currentTab === tab.name}
-          onPress={() => handleTabPress(tab.name)}
+          onSelectTab={handleTabPress}
           activeColor={activeColor}
           inactiveColor={inactiveColor}
         />
       ))}
     </View>
   );
-}
+});
 
 // ─────────────────────────────────────────────────────────────
-// Desktop Left Sidebar Navigation
+// Desktop Left Sidebar Navigation (only mounted when isDesktop)
 // ─────────────────────────────────────────────────────────────
-function DesktopSidebar({ currentTab }: { currentTab: string }) {
+const DesktopSidebar = React.memo(function DesktopSidebar() {
   const router = useRouter();
+  const pathname = usePathname();
   const { colors, isDark, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
   const { displayName: preferredName } = useUserPreferences();
   const [hoveredTab, setHoveredTab] = useState<string | null>(null);
 
-  const handleNav = (tabName: string) => {
-    const target = tabName === 'index' ? '/(tabs)' : `/(tabs)/${tabName}`;
-    router.replace(target as any);
-  };
+  const currentTab = useMemo(() => {
+    const seg = pathname.split('/').filter(Boolean).pop() || 'index';
+    return TABS.some((t) => t.name === seg) ? seg : 'index';
+  }, [pathname]);
+
+  const handleNav = useCallback(
+    (tabName: string) => {
+      const target = tabName === 'index' ? '/(tabs)' : `/(tabs)/${tabName}`;
+      router.replace(target as any);
+    },
+    [router]
+  );
+
+  const handleOpenScanner = useCallback(() => {
+    router.push('/scanner' as any);
+  }, [router]);
+
+  const handleOpenSettings = useCallback(() => {
+    router.push('/settings' as any);
+  }, [router]);
 
   const displayName = preferredName || user?.name || 'Pengguna PARKIN';
   const role = user?.email?.includes('dosen') ? 'Dosen' : 'Mahasiswa';
 
-  const brandClayShadow = getClayShadow('button', isDark);
-  const softClayShadow = getClayShadow('soft', isDark);
+  const brandClayShadow = useMemo(() => getClayShadow('button', isDark), [isDark]);
+  const softClayShadow = useMemo(() => getClayShadow('soft', isDark), [isDark]);
 
   return (
     <View
@@ -407,7 +399,7 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
       <View style={styles.sidebarActionSection}>
         <AnimatedPressable
           style={[styles.sidebarScanBtn, brandClayShadow, { backgroundColor: colors.primary }]}
-          onPress={() => router.push('/scanner' as any)}
+          onPress={handleOpenScanner}
           pressScale={0.95}
           haptic
           accessibilityLabel="Pindai Tiket Parkir"
@@ -452,7 +444,7 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
                 backgroundColor: colors.surfaceSoft,
               },
             ]}
-            onPress={() => router.push('/settings' as any)}
+            onPress={handleOpenSettings}
             pressScale={0.95}
             accessibilityLabel="Buka Pengaturan"
           >
@@ -493,7 +485,7 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
       </View>
     </View>
   );
-}
+});
 
 // ─────────────────────────────────────────────────────────────
 // Root TabLayout Component
@@ -501,34 +493,44 @@ function DesktopSidebar({ currentTab }: { currentTab: string }) {
 export default function TabLayout() {
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
-  const pathname = usePathname();
 
   const isDesktop = width >= DESKTOP_BREAKPOINT;
-
-  // Derive active tab from pathname
-  // pathname examples: '/', '/parking', '/prediction', '/history', '/profile'
-  const currentTab = (() => {
-    const seg = pathname.split('/').filter(Boolean).pop() || 'index';
-    // If seg matches a tab name, use it; otherwise default to 'index'
-    return TABS.some(t => t.name === seg) ? seg : 'index';
-  })();
 
   const activeColor   = colors.primary;
   const inactiveColor = isDark ? 'rgba(255,255,255,0.48)' : '#8C95B2';
   const barBg   = colors.surface;
   const border  = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.92)';
 
+  const renderTabBar = useCallback(
+    (props: TabBarRenderProps) => {
+      if (isDesktop) return null;
+      return (
+        <CustomTabBar
+          state={props.state}
+          navigateToTab={props.navigateToTab}
+          activeColor={activeColor}
+          inactiveColor={inactiveColor}
+          barBg={barBg}
+          border={border}
+        />
+      );
+    },
+    [activeColor, barBg, border, inactiveColor, isDesktop]
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Desktop-only Sidebar */}
-      {isDesktop && <DesktopSidebar currentTab={currentTab} />}
+      {/* Desktop-only Sidebar (only calls usePathname on desktop) */}
+      {isDesktop && <DesktopSidebar />}
 
       {/* Main content area (Tabs) */}
       <View style={styles.contentArea}>
         <Tabs
+          detachInactiveScreens={true}
+          tabBar={renderTabBar}
           screenOptions={{
             headerShown: false,
-            tabBarStyle: { display: 'none' },   // hide the default bar — we render our own
+            lazy: true,
           }}
         >
           {TABS.map((tab) => (
@@ -547,16 +549,6 @@ export default function TabLayout() {
             }}
           />
         </Tabs>
-
-        {/* ── Custom Bottom Navigation Bar (Mobile only) ── */}
-        {!isDesktop && (
-          <CustomTabBar
-            activeColor={activeColor}
-            inactiveColor={inactiveColor}
-            barBg={barBg}
-            border={border}
-          />
-        )}
       </View>
     </View>
   );

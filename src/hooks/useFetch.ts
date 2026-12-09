@@ -99,12 +99,17 @@ export function useFetch<T>(
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
-  // Lacak status mount komponen
+  // Lacak status mount komponen & timer retry agar bersih saat unmount
   const isMountedRef = useRef(true);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -146,7 +151,13 @@ export function useFetch<T>(
 
           if (attempts < maxAttempts) {
             // Tunggu delay sebelum percobaan berikutnya
-            await new Promise((res) => setTimeout(res, retryDelayMs));
+            await new Promise<void>((res) => {
+              retryTimerRef.current = setTimeout(() => {
+                retryTimerRef.current = null;
+                res();
+              }, retryDelayMs);
+            });
+            if (!isMountedRef.current) return null;
             continue;
           }
 
@@ -181,6 +192,11 @@ export function useFetch<T>(
     setData((prev) => (typeof updater === 'function' ? (updater as any)(prev) : updater));
   }, []);
 
+  const refetch = useCallback(
+    (isManualRefresh = true) => executeFetch(isManualRefresh),
+    [executeFetch]
+  );
+
   return {
     data,
     isLoading,
@@ -189,7 +205,7 @@ export function useFetch<T>(
     isSuccess: error === null && data !== undefined,
     error,
     errorMessage,
-    refetch: (isManualRefresh = true) => executeFetch(isManualRefresh),
+    refetch,
     setData,
     mutate,
   };

@@ -34,7 +34,7 @@ interface Props {
   onMarkerPress?: (area: ParkingArea) => void;
 }
 
-export default function ParkingMap({ areas, onMarkerPress }: Props) {
+function ParkingMap({ areas, onMarkerPress }: Props) {
   const colors = useThemeColors();
   const { isDark } = useTheme();
   const { width } = useWindowDimensions();
@@ -321,3 +321,5 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
 });
+
+export default React.memo(ParkingMap);

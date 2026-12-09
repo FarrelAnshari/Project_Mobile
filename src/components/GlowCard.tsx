@@ -7,7 +7,7 @@
  */
 
 import * as Haptics from 'expo-haptics';
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   Platform,
   Pressable,
@@ -17,12 +17,11 @@ import {
   ViewStyle,
 } from 'react-native';
 import Animated, {
-  Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { ClayRadius, getClayShadow, MotionTokens } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -43,7 +42,7 @@ interface Props {
   haptic?: boolean;
 }
 
-export default function GlowCard({
+function GlowCard({
   children,
   glowColor = '#6C5CE7',
   style,
@@ -59,46 +58,41 @@ export default function GlowCard({
 
   const pressed = useSharedValue(0);
   const hovered = useSharedValue(0);
-  const mounted = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
-    if (reducedMotion) {
-      mounted.value = 1;
-      return;
-    }
-    mounted.value = withTiming(1, {
-      duration: 450,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [mounted, reducedMotion]);
+    return () => {
+      cancelAnimation(pressed);
+      cancelAnimation(hovered);
+    };
+  }, [hovered, pressed]);
 
-  const handlePressIn = () => {
+  const handlePressIn = useCallback(() => {
     if (!onPress || disabled || reducedMotion) return;
     pressed.value = withSpring(1, MotionTokens.springSnappy);
-  };
+  }, [disabled, onPress, pressed, reducedMotion]);
 
-  const handlePressOut = () => {
+  const handlePressOut = useCallback(() => {
     if (reducedMotion) return;
     pressed.value = withSpring(0, MotionTokens.springBouncy);
-  };
+  }, [pressed, reducedMotion]);
 
-  const handleHoverIn = () => {
+  const handleHoverIn = useCallback(() => {
     if (!onPress || disabled || reducedMotion) return;
     hovered.value = withSpring(1, MotionTokens.springSnappy);
-  };
+  }, [disabled, hovered, onPress, reducedMotion]);
 
-  const handleHoverOut = () => {
+  const handleHoverOut = useCallback(() => {
     if (reducedMotion) return;
     hovered.value = withSpring(0, MotionTokens.springFluid);
-  };
+  }, [hovered, reducedMotion]);
 
-  const handlePress = () => {
+  const handlePress = useCallback(() => {
     if (!onPress || disabled) return;
     if (haptic && Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
     onPress();
-  };
+  }, [disabled, haptic, onPress]);
 
   const containerStyle = useAnimatedStyle(() => {
     const scale = 1 - pressed.value * 0.04 + hovered.value * 0.008;
@@ -109,7 +103,7 @@ export default function GlowCard({
     };
   });
 
-  const clayShadow = getClayShadow('card', isDark);
+  const clayShadow = useMemo(() => getClayShadow('card', isDark), [isDark]);
 
   const content = (
     <View
@@ -163,3 +157,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 });
+
+export default React.memo(GlowCard);

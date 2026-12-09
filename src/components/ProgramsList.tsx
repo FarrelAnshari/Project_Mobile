@@ -12,7 +12,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,7 +33,7 @@ interface ProgramsListProps {
   onSelectProgram?: (program: ProgramItem) => void;
 }
 
-export default function ProgramsList({ onSelectProgram }: ProgramsListProps) {
+function ProgramsList({ onSelectProgram }: ProgramsListProps) {
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterCategory, setFilterCategory] = useState<
@@ -46,6 +46,8 @@ export default function ProgramsList({ onSelectProgram }: ProgramsListProps) {
   const [selectedProgram, setSelectedProgram] = useState<ProgramItem | null>(null);
   const [copiedNotification, setCopiedNotification] = useState(false);
   const [isSimulatingNoAuth, setIsSimulatingNoAuth] = useState(false);
+  const isMountedRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadData = useCallback(async (simulateNoAuth = false) => {
     setLoading(true);
@@ -55,6 +57,7 @@ export default function ProgramsList({ onSelectProgram }: ProgramsListProps) {
     try {
       // 1. Ambil token dari SecureStore (Task 02 Step 1 & 2)
       const token = await getAccessToken();
+      if (!isMountedRef.current) return;
       setTokenRaw(token);
       if (token) {
         setTokenMasked(`${token.substring(0, 14)}...${token.slice(-8)}`);
@@ -64,34 +67,50 @@ export default function ProgramsList({ onSelectProgram }: ProgramsListProps) {
 
       // 2. Kirim request dengan/tanpa token untuk membuktikan proteksi
       const res = await getPrograms(simulateNoAuth);
+      if (!isMountedRef.current) return;
       setPrograms(res.data);
     } catch (err: any) {
+      if (!isMountedRef.current) return;
       setError(err?.message || 'Gagal mengambil data dari protected API.');
       setPrograms([]);
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     loadData(false);
+    return () => {
+      isMountedRef.current = false;
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
   }, [loadData]);
 
-  const handleCopyToken = () => {
+  const handleCopyToken = useCallback(() => {
     if (!tokenRaw) return;
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(tokenRaw);
       setCopiedNotification(true);
-      setTimeout(() => setCopiedNotification(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null;
+        if (isMountedRef.current) setCopiedNotification(false);
+      }, 2000);
     } else {
       Alert.alert('Access Token Disalin', `${tokenRaw.substring(0, 32)}...`);
     }
-  };
+  }, [tokenRaw]);
 
-  const filteredPrograms = programs.filter((p) => {
-    if (filterCategory === 'ALL') return true;
-    return p.category === filterCategory;
-  });
+  const filteredPrograms = useMemo(() => {
+    if (filterCategory === 'ALL') return programs;
+    return programs.filter((p) => p.category === filterCategory);
+  }, [filterCategory, programs]);
 
   const renderBadge = (category: ProgramItem['category']) => {
     const config = {
@@ -1051,3 +1070,5 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
 });
+
+export default React.memo(ProgramsList);

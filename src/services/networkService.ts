@@ -20,24 +20,29 @@ export interface NetworkStateInfo {
 // In-memory cache status konektivitas terakhir
 let lastKnownOnline = true;
 const listeners = new Set<(isOnline: boolean) => void>();
+let sharedPollerId: ReturnType<typeof setInterval> | null = null;
+let isPollingCheckInFlight = false;
+let webOnlineHandler: (() => void) | null = null;
+let webOfflineHandler: (() => void) | null = null;
 
 /**
  * Deteksi online via fetch HEAD ke URL ringan.
  * Fallback-friendly: jika fetch diblokir CORS, kita optimistis.
  */
 async function pingCheck(): Promise<boolean> {
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), 3000);
   try {
-    const ctrl = new AbortController();
-    const timeout = setTimeout(() => ctrl.abort(), 3000);
     await fetch('https://www.google.com/generate_204', {
       method: 'HEAD',
       signal: ctrl.signal,
       cache: 'no-store',
     });
-    clearTimeout(timeout);
     return true;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -108,41 +113,58 @@ export function subscribeNetworkChange(
 ): () => void {
   listeners.add(listener);
 
-  // Setup Web listeners
+  // Setup Web listeners (shared across subscribers)
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    const handleOnline = () => {
-      lastKnownOnline = true;
-      listeners.forEach((cb) => cb(true));
-    };
-    const handleOffline = () => {
-      lastKnownOnline = false;
-      listeners.forEach((cb) => cb(false));
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    if (!webOnlineHandler && !webOfflineHandler) {
+      webOnlineHandler = () => {
+        lastKnownOnline = true;
+        listeners.forEach((cb) => cb(true));
+      };
+      webOfflineHandler = () => {
+        lastKnownOnline = false;
+        listeners.forEach((cb) => cb(false));
+      };
+      window.addEventListener('online', webOnlineHandler);
+      window.addEventListener('offline', webOfflineHandler);
+    }
 
     return () => {
       listeners.delete(listener);
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      if (listeners.size === 0) {
+        if (webOnlineHandler) {
+          window.removeEventListener('online', webOnlineHandler);
+          webOnlineHandler = null;
+        }
+        if (webOfflineHandler) {
+          window.removeEventListener('offline', webOfflineHandler);
+          webOfflineHandler = null;
+        }
+      }
     };
   }
 
-  // Native: polling interval setiap 5 detik
-  let timerId: ReturnType<typeof setInterval> | null = null;
-  timerId = setInterval(async () => {
-    const online = await isNetworkAvailable();
-    if (online !== lastKnownOnline) {
-      lastKnownOnline = online;
-      listeners.forEach((cb) => cb(online));
-    }
-  }, 5000);
+  // Native: single shared polling interval setiap 5 detik selama ada subscriber aktif
+  if (!sharedPollerId) {
+    sharedPollerId = setInterval(async () => {
+      if (isPollingCheckInFlight || listeners.size === 0) return;
+      isPollingCheckInFlight = true;
+      try {
+        const online = await isNetworkAvailable();
+        if (online !== lastKnownOnline) {
+          lastKnownOnline = online;
+          listeners.forEach((cb) => cb(online));
+        }
+      } finally {
+        isPollingCheckInFlight = false;
+      }
+    }, 5000);
+  }
 
   return () => {
     listeners.delete(listener);
-    if (timerId) {
-      clearInterval(timerId);
+    if (listeners.size === 0 && sharedPollerId) {
+      clearInterval(sharedPollerId);
+      sharedPollerId = null;
     }
   };
 }

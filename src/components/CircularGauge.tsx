@@ -12,11 +12,8 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedProps,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
@@ -70,8 +67,6 @@ function CircularGauge({
   const arcLength = circumference * arcFraction;
 
   const progress = useSharedValue(reducedMotion ? clampedPercent / 100 : 0);
-  const haloScale = useSharedValue(1);
-  const haloOpacity = useSharedValue(0.28);
 
   useEffect(() => {
     const target = clampedPercent / 100;
@@ -83,36 +78,11 @@ function CircularGauge({
       duration: 1050,
       easing: Easing.out(Easing.cubic),
     });
-  }, [clampedPercent, progress, reducedMotion]);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      haloScale.value = 1;
-      haloOpacity.value = 0.25;
-      return;
-    }
-    haloScale.value = withRepeat(
-      withSequence(
-        withTiming(1.04, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.96, { duration: 1800, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      false
-    );
-    haloOpacity.value = withRepeat(
-      withSequence(
-        withTiming(0.42, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.22, { duration: 1800, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      false
-    );
 
     return () => {
-      cancelAnimation(haloScale);
-      cancelAnimation(haloOpacity);
+      cancelAnimation(progress);
     };
-  }, [haloOpacity, haloScale, reducedMotion]);
+  }, [clampedPercent, progress, reducedMotion]);
 
   const animatedProps = useAnimatedProps(() => {
     const dashOffset = arcLength - progress.value * arcLength;
@@ -121,28 +91,8 @@ function CircularGauge({
     };
   });
 
-  const haloAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: haloScale.value }],
-    opacity: haloOpacity.value,
-  }));
-
   return (
     <View style={[styles.wrapper, { width: size, height: size }, style]}>
-      {/* Ambient breathing halo */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.glowLayer,
-          {
-            width: size + 20,
-            height: size + 20,
-            borderRadius: (size + 20) / 2,
-            shadowColor: arc[0],
-          },
-          haloAnimStyle,
-        ]}
-      />
-
       <Svg
         width={size}
         height={size}
@@ -220,13 +170,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-  },
-  glowLayer: {
-    position: 'absolute',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.28,
-    shadowRadius: 22,
-    elevation: 0,
   },
   center: {
     position: 'absolute',

@@ -5,7 +5,7 @@
  * Tampilan histori kepadatan parkir dengan filter hari/minggu.
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import OccupancyChart from '../components/OccupancyChart';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
 import AnimatedPressable from '../components/AnimatedPressable';
 import AnimatedSegmentedControl from '../components/AnimatedSegmentedControl';
-import AnimatedOccupancyBar from '../components/AnimatedOccupancyBar';
+import OccupancyBar from '../components/OccupancyBar';
 import { ClayFloatingShapes, ClayIconBadge } from '../components/clay';
 import {
   BorderRadius,
@@ -38,6 +38,15 @@ import { useResponsive } from '../utils/responsive';
 
 type FilterType = 'hari' | 'minggu';
 
+const FILTER_OPTIONS: {
+  value: FilterType;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+}[] = [
+  { value: 'hari', label: 'Per Hari', icon: 'calendar-outline' },
+  { value: 'minggu', label: 'Per Minggu', icon: 'calendar-number-outline' },
+];
+
 export default function HistoryScreen() {
   const { horizontalPadding } = useResponsive();
   const colors = useThemeColors();
@@ -45,12 +54,37 @@ export default function HistoryScreen() {
   const [filter, setFilter] = useState<FilterType>('hari');
   const [selectedDay, setSelectedDay] = useState<DayHistory>(historyData[0]);
 
+  const dailyChartData = useMemo(() => {
+    const maxOccupancy = Math.max(
+      ...selectedDay.points.map((x) => x.occupancy)
+    );
+    return selectedDay.points.map((p) => ({
+      label: p.time,
+      value: p.occupancy,
+      highlight: p.occupancy === maxOccupancy,
+    }));
+  }, [selectedDay]);
+
+  const weeklyPeakDay = useMemo(
+    () =>
+      weeklyData.reduce((a, b) => (a.avgOccupancy > b.avgOccupancy ? a : b))
+        .day,
+    []
+  );
+
+  const weeklyQuietDay = useMemo(
+    () =>
+      weeklyData.reduce((a, b) => (a.avgOccupancy < b.avgOccupancy ? a : b))
+        .day,
+    []
+  );
+
   return (
     <AnimatedPageTransition style={{ flex: 1 }}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* SOFT CLAY HEADER SECTION */}
       <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
-        <ClayFloatingShapes variant="header" />
+        <ClayFloatingShapes variant="header" animated={false} />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
         <SafeAreaView>
@@ -75,10 +109,7 @@ export default function HistoryScreen() {
           value={filter}
           onChange={setFilter}
           style={{ marginTop: -24, marginBottom: Spacing.lg }}
-          options={[
-            { value: 'hari', label: 'Per Hari', icon: 'calendar-outline' },
-            { value: 'minggu', label: 'Per Minggu', icon: 'calendar-number-outline' },
-          ]}
+          options={FILTER_OPTIONS}
         />
 
         {filter === 'hari' ? (
@@ -159,11 +190,7 @@ export default function HistoryScreen() {
                 ]}
               >
                 <OccupancyChart
-                  data={selectedDay.points.map((p) => ({
-                    label: p.time,
-                    value: p.occupancy,
-                    highlight: p.occupancy === Math.max(...selectedDay.points.map(x => x.occupancy)),
-                  }))}
+                  data={dailyChartData}
                   height={160}
                   showYAxis
                 />
@@ -197,7 +224,7 @@ export default function HistoryScreen() {
                     >
                       <Text style={[styles.historyTime, { color: colors.textPrimary }]}>{point.time}</Text>
                       <View style={{ flex: 1, marginHorizontal: Spacing.sm }}>
-                        <AnimatedOccupancyBar percent={point.occupancy} height={8} />
+                        <OccupancyBar percent={point.occupancy} height={8} />
                       </View>
                       <Text style={[styles.historyValue, { color }]}>
                         {point.occupancy}%
@@ -287,17 +314,13 @@ export default function HistoryScreen() {
               <Text style={[styles.insightText, { color: colors.textSecondary }]}>
                 Hari dengan kepadatan tertinggi:{' '}
                 <Text style={[styles.insightBold, { color: colors.textPrimary }]}>
-                  {weeklyData.reduce((a, b) =>
-                    a.avgOccupancy > b.avgOccupancy ? a : b,
-                  ).day}
+                  {weeklyPeakDay}
                 </Text>
               </Text>
               <Text style={[styles.insightText, { color: colors.textSecondary }]}>
                 Hari paling lengang:{' '}
                 <Text style={[styles.insightBold, { color: colors.textPrimary }]}>
-                  {weeklyData.reduce((a, b) =>
-                    a.avgOccupancy < b.avgOccupancy ? a : b,
-                  ).day}
+                  {weeklyQuietDay}
                 </Text>
               </Text>
             </View>
@@ -311,7 +334,7 @@ export default function HistoryScreen() {
   );
 }
 
-function SummaryCard({
+const SummaryCard = React.memo(function SummaryCard({
   icon,
   iconColor,
   label,
@@ -343,7 +366,7 @@ function SummaryCard({
       <Text style={[styles.summarySub, { color: colors.textTertiary }]}>{sub}</Text>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

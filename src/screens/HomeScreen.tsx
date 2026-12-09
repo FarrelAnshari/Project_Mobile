@@ -16,7 +16,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -27,19 +27,13 @@ import {
   View,
 } from 'react-native';
 import Animated, {
-  cancelAnimation,
-  Easing,
   Extrapolation,
   FadeInDown,
   FadeInUp,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
 } from 'react-native-reanimated';
 
 // Components
@@ -143,6 +137,31 @@ const StatBentoItem = React.memo(function StatBentoItem({
   );
 });
 
+const AlertItem = React.memo(function AlertItem({
+  area,
+  alternativeArea,
+  onDismissArea,
+  onViewAlternative,
+}: {
+  area: ParkingArea;
+  alternativeArea?: ParkingArea;
+  onDismissArea: (areaId: string) => void;
+  onViewAlternative: () => void;
+}) {
+  const handleDismiss = useCallback(() => {
+    onDismissArea(area.id);
+  }, [area.id, onDismissArea]);
+
+  return (
+    <NotificationCard
+      area={area}
+      alternativeArea={alternativeArea}
+      onDismiss={handleDismiss}
+      onViewAlternative={onViewAlternative}
+    />
+  );
+});
+
 export default function HomeScreen() {
   const { isWide, cardWidth, horizontalPadding } = useResponsive();
   const { user } = useAuth();
@@ -153,54 +172,13 @@ export default function HomeScreen() {
   const { isDark } = useTheme();
   const { unreadCount, notificationHistory } = useNotifications();
   const { isOffline } = useOnlineStatus();
-  const reducedMotion = useReducedMotion();
 
   const scrollY = useSharedValue(0);
-  const orbDrift = useSharedValue(0);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      orbDrift.value = 0;
-      return;
-    }
-    orbDrift.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 4200, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 4200, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      false
-    );
-
-    return () => {
-      cancelAnimation(orbDrift);
-    };
-  }, [orbDrift, reducedMotion]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       scrollY.value = event.contentOffset.y;
     },
-  });
-
-  const orb1AnimStyle = useAnimatedStyle(() => {
-    const parallax = interpolate(scrollY.value, [0, 140], [0, -18], Extrapolation.CLAMP);
-    return {
-      transform: [
-        { translateY: parallax + orbDrift.value * 8 },
-        { translateX: orbDrift.value * -6 },
-      ],
-    };
-  });
-
-  const orb2AnimStyle = useAnimatedStyle(() => {
-    const parallax = interpolate(scrollY.value, [0, 140], [0, -12], Extrapolation.CLAMP);
-    return {
-      transform: [
-        { translateY: parallax - orbDrift.value * 6 },
-        { translateX: orbDrift.value * 8 },
-      ],
-    };
   });
 
   const greetingAnimStyle = useAnimatedStyle(() => ({
@@ -215,6 +193,9 @@ export default function HomeScreen() {
   const [dismissedAlerts, setDismissedAlerts] = useState<string[]>([]);
   const [vehicleFilter, setVehicleFilter] = useState<VehicleType>('all');
 
+  const handleFetchSuccess = useCallback(() => setLastRefreshed('Baru saja'), []);
+  const handleFetchError = useCallback(() => setLastRefreshed('Gagal update'), []);
+
   const {
     data: fetchedAreas,
     isLoading,
@@ -224,8 +205,8 @@ export default function HomeScreen() {
     refetch,
     setData: setAreas,
   } = useFetch<ParkingArea[]>(getParkingAreas, {
-    onSuccess: () => setLastRefreshed('Baru saja'),
-    onError: () => setLastRefreshed('Gagal update'),
+    onSuccess: handleFetchSuccess,
+    onError: handleFetchError,
   });
 
   const refetchRef = useRef(refetch);
@@ -238,14 +219,23 @@ export default function HomeScreen() {
   }, [resumeCounter]);
 
   const areas = useMemo(() => fetchedAreas ?? [], [fetchedAreas]);
+  const greeting = useMemo(() => getGreeting(), []);
   const firstName =
     displayName?.split(' ')[0] || user?.name?.split(' ')[0] || 'Mahasiswa';
 
-  const handleLoadDemoData = () => {
+  const handleLoadDemoData = useCallback(() => {
     const demoData = getDemoParkingAreas();
     setAreas(demoData);
     setLastRefreshed('Demo API');
-  };
+  }, [setAreas]);
+
+  const handleRefresh = useCallback(() => {
+    refetch(true);
+  }, [refetch]);
+
+  const handleRetry = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   const stats = useMemo(() => getCampusStats(areas), [areas]);
   const recommendations = useMemo(() => getRecommendations(areas, 1), [areas]);
@@ -262,18 +252,60 @@ export default function HomeScreen() {
     [areas, dismissedAlerts]
   );
   const bestAlternative = recommendations[0]?.area;
+  const visibleAreas = useMemo(
+    () => areas.slice(0, isWide ? 6 : 3),
+    [areas, isWide]
+  );
+  const cardWideStyle = useMemo(
+    () => (isWide ? { width: cardWidth } : undefined),
+    [isWide, cardWidth]
+  );
 
-  const navigateToParking = () => router.push('/(tabs)/parking' as any);
-  const navigateToProfile = () => router.push('/(tabs)/profile' as any);
-  const navigateToSettings = () => router.push('/settings' as any);
-  const navigateToScanner = () => router.push('/scanner' as any);
-  const navigateToPrediction = () => router.push('/(tabs)/prediction' as any);
-  const navigateToNotifications = () => router.push('/notifications' as any);
+  const navigateToParking = useCallback(
+    () => router.push('/(tabs)/parking' as any),
+    [router]
+  );
+  const navigateToProfile = useCallback(
+    () => router.push('/(tabs)/profile' as any),
+    [router]
+  );
+  const navigateToSettings = useCallback(
+    () => router.push('/settings' as any),
+    [router]
+  );
+  const navigateToScanner = useCallback(
+    () => router.push('/scanner' as any),
+    [router]
+  );
+  const navigateToPrediction = useCallback(
+    () => router.push('/(tabs)/prediction' as any),
+    [router]
+  );
+  const navigateToNotifications = useCallback(
+    () => router.push('/notifications' as any),
+    [router]
+  );
+  const navigateToParkingApi = useCallback(
+    () => router.push('/parking-api' as any),
+    [router]
+  );
+  const navigateToLocation = useCallback(
+    () => router.push('/location' as any),
+    [router]
+  );
 
-  const handleCardPress = (_area: ParkingArea) => navigateToParking();
-  const handleRecommendationPress = () => navigateToParking();
-  const handleDismissAlert = (areaId: string) =>
-    setDismissedAlerts((prev) => [...prev, areaId]);
+  const handleCardPress = useCallback(
+    (_area: ParkingArea) => navigateToParking(),
+    [navigateToParking]
+  );
+  const handleRecommendationPress = useCallback(
+    () => navigateToParking(),
+    [navigateToParking]
+  );
+  const handleDismissAlert = useCallback(
+    (areaId: string) => setDismissedAlerts((prev) => [...prev, areaId]),
+    []
+  );
 
   // Glow color berdasarkan occupancy
   const gaugeGlowColor =
@@ -300,8 +332,6 @@ export default function HomeScreen() {
         <View style={[styles.gradientOverlay1, isDark && { backgroundColor: '#312E81', opacity: 0.4 }]} />
         <View style={[styles.gradientOverlay2, isDark && { backgroundColor: '#2E1065', opacity: 0.3 }]} />
         <ClayFloatingShapes variant="header" />
-        <Animated.View style={[styles.decorCircle1, orb1AnimStyle]} />
-        <Animated.View style={[styles.decorCircle2, orb2AnimStyle]} />
 
         <SafeAreaView>
           <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
@@ -365,7 +395,7 @@ export default function HomeScreen() {
 
             <Animated.View style={[styles.greetingRow, greetingAnimStyle]}>
               <View style={styles.greetingTextContainer}>
-                <Text style={styles.greetingLabel}>{getGreeting()},</Text>
+                <Text style={styles.greetingLabel}>{greeting},</Text>
                 <Text style={styles.greetingText}>{firstName} 👋</Text>
               </View>
               <View style={styles.headerBadge}>
@@ -416,9 +446,7 @@ export default function HomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={() => {
-              refetch(true);
-            }}
+            onRefresh={handleRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -434,7 +462,7 @@ export default function HomeScreen() {
             type="network"
             title="Gagal Terhubung ke REST API"
             message={errorMessage || 'Tidak dapat memuat data parkir.'}
-            onRetry={() => refetch()}
+            onRetry={handleRetry}
             isRetrying={isRefetching}
             onSecondaryAction={handleLoadDemoData}
             secondaryActionLabel="Gunakan Data Demo"
@@ -454,7 +482,7 @@ export default function HomeScreen() {
             <View style={styles.errorBtnRow}>
               <AnimatedPressable
                 style={[styles.retryBtn, { backgroundColor: colors.danger }]}
-                onPress={() => refetch(true)}
+                onPress={handleRefresh}
               >
                 <Ionicons name="refresh" size={13} color={Colors.white} />
                 <Text style={styles.retryBtnText}>Coba Lagi</Text>
@@ -489,7 +517,7 @@ export default function HomeScreen() {
                 <View style={styles.bentoMainHeader}>
                   <Text style={[styles.bentoMainTitle, { color: colors.textPrimary }]}>Status Kampus</Text>
                   <AnimatedPressable
-                    onPress={() => refetch(true)}
+                    onPress={handleRefresh}
                     disabled={isOffline}
                     style={[styles.refreshBtn, isOffline && { opacity: 0.55 }]}
                     pressScale={0.85}
@@ -599,7 +627,7 @@ export default function HomeScreen() {
             <View style={styles.section}>
               <ClayCard
                 index={2}
-                onPress={() => router.push('/parking-api' as any)}
+                onPress={navigateToParkingApi}
                 padding={14}
                 style={{ width: '100%' }}
                 innerStyle={styles.quickActionRow}
@@ -629,7 +657,7 @@ export default function HomeScreen() {
             <View style={styles.section}>
               <ClayCard
                 index={3}
-                onPress={() => router.push('/location' as any)}
+                onPress={navigateToLocation}
                 padding={14}
                 style={{ width: '100%' }}
                 innerStyle={styles.quickActionRow}
@@ -677,13 +705,13 @@ export default function HomeScreen() {
                 </View>
                 <StaggerList staggerDelay={60}>
                   {alertAreas.map((area) => (
-                    <NotificationCard
+                    <AlertItem
                       key={area.id}
                       area={area}
                       alternativeArea={
                         bestAlternative?.id !== area.id ? bestAlternative : undefined
                       }
-                      onDismiss={() => handleDismissAlert(area.id)}
+                      onDismissArea={handleDismissAlert}
                       onViewAlternative={navigateToParking}
                     />
                   ))}
@@ -701,14 +729,14 @@ export default function HomeScreen() {
               </View>
 
               <View style={isWide ? { flexDirection: 'row', flexWrap: 'wrap', gap: 14 } : { gap: 10 }}>
-                {areas.slice(0, isWide ? 6 : 3).map((area) => (
+                {visibleAreas.map((area) => (
                   <ParkingCard
                     key={area.id}
                     area={area}
                     onPress={handleCardPress}
                     compact={false}
                     vehicleType={vehicleFilter}
-                    style={isWide ? { width: cardWidth } : undefined}
+                    style={cardWideStyle}
                   />
                 ))}
               </View>
@@ -818,16 +846,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#5443D6',
     opacity: 0.35,
     borderTopRightRadius: 100,
-  },
-  decorCircle1: {
-    position: 'absolute', top: -60, right: -40,
-    width: 200, height: 200, borderRadius: 100,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  decorCircle2: {
-    position: 'absolute', bottom: -40, left: '10%',
-    width: 140, height: 140, borderRadius: 70,
-    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   headerInner: { maxWidth: 960, width: '100%', alignSelf: 'center' },
   headerTop: {

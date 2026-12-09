@@ -8,6 +8,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -307,6 +308,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       );
 
       const timerId = setTimeout(() => {
+        webTimersRef.current = webTimersRef.current.filter((id) => id !== timerId);
         const item: NotificationHistoryItem = {
           id: `${params.source}_web_${Date.now()}`,
           title: params.title,
@@ -504,29 +506,50 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setUnreadCount(0);
   }, []);
 
+  const value = useMemo<NotificationContextValue>(
+    () => ({
+      permissionStatus,
+      pushToken,
+      isRegistered: Boolean(pushToken),
+      isFallbackToken,
+      backendSynced,
+      statusNote,
+      isRegistering,
+      isSending,
+      notificationHistory,
+      lastTappedNotification,
+      unreadCount,
+      refreshPermission,
+      registerDevice,
+      sendPush,
+      sendLocalTest,
+      openNotificationTarget,
+      clearHistory,
+      markAllRead,
+    }),
+    [
+      permissionStatus,
+      pushToken,
+      isFallbackToken,
+      backendSynced,
+      statusNote,
+      isRegistering,
+      isSending,
+      notificationHistory,
+      lastTappedNotification,
+      unreadCount,
+      refreshPermission,
+      registerDevice,
+      sendPush,
+      sendLocalTest,
+      openNotificationTarget,
+      clearHistory,
+      markAllRead,
+    ]
+  );
+
   return (
-    <NotificationContext.Provider
-      value={{
-        permissionStatus,
-        pushToken,
-        isRegistered: Boolean(pushToken),
-        isFallbackToken,
-        backendSynced,
-        statusNote,
-        isRegistering,
-        isSending,
-        notificationHistory,
-        lastTappedNotification,
-        unreadCount,
-        refreshPermission,
-        registerDevice,
-        sendPush,
-        sendLocalTest,
-        openNotificationTarget,
-        clearHistory,
-        markAllRead,
-      }}
-    >
+    <NotificationContext.Provider value={value}>
       {children}
     </NotificationContext.Provider>
   );

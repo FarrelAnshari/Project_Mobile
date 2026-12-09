@@ -6,7 +6,7 @@
  * maupun placeholder skeleton. Otomatis nonaktif jika Reduce Motion aktif.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { LayoutChangeEvent, StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -28,7 +28,7 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-export default function ShimmerSweep({
+function ShimmerSweep({
   delayMs = 2400,
   durationMs = 950,
   sheenColor = 'rgba(255, 255, 255, 0.16)',
@@ -36,11 +36,11 @@ export default function ShimmerSweep({
   style,
 }: Props) {
   const reducedMotion = useReducedMotion();
-  const [containerWidth, setContainerWidth] = useState(0);
+  const containerWidth = useSharedValue(0);
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    if (reducedMotion || containerWidth <= 0) return;
+    if (reducedMotion) return;
 
     progress.value = 0;
     progress.value = withRepeat(
@@ -54,27 +54,38 @@ export default function ShimmerSweep({
         ),
         withTiming(0, { duration: 0 })
       ),
-      -1,
+      2,
       false
     );
 
     return () => {
       cancelAnimation(progress);
     };
-  }, [containerWidth, delayMs, durationMs, reducedMotion, progress]);
+  }, [delayMs, durationMs, reducedMotion, progress]);
 
-  const handleLayout = (e: LayoutChangeEvent) => {
-    const w = e.nativeEvent.layout.width;
-    if (Math.abs(w - containerWidth) > 1) {
-      setContainerWidth(w);
-    }
-  };
+  const handleLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const w = e.nativeEvent.layout.width;
+      if (w > 0 && Math.abs(w - containerWidth.value) > 1) {
+        containerWidth.value = w;
+      }
+    },
+    [containerWidth]
+  );
 
   const sheenStyle = useAnimatedStyle(() => {
+    const w = containerWidth.value;
+    if (w <= 0) {
+      return {
+        opacity: 0,
+        transform: [{ translateX: -sheenWidth * 2 }, { skewX: '-22deg' }],
+      };
+    }
     const startX = -sheenWidth * 1.8;
-    const endX = containerWidth + sheenWidth * 1.4;
+    const endX = w + sheenWidth * 1.4;
     const translateX = startX + progress.value * (endX - startX);
     return {
+      opacity: 1,
       transform: [{ translateX }, { skewX: '-22deg' }],
     };
   });
@@ -89,18 +100,16 @@ export default function ShimmerSweep({
       onLayout={handleLayout}
       style={[StyleSheet.absoluteFill, styles.clipContainer, style]}
     >
-      {containerWidth > 0 && (
-        <Animated.View
-          style={[
-            styles.sheen,
-            {
-              width: sheenWidth,
-              backgroundColor: sheenColor,
-            },
-            sheenStyle,
-          ]}
-        />
-      )}
+      <Animated.View
+        style={[
+          styles.sheen,
+          {
+            width: sheenWidth,
+            backgroundColor: sheenColor,
+          },
+          sheenStyle,
+        ]}
+      />
     </Animated.View>
   );
 }
@@ -116,3 +125,5 @@ const styles = StyleSheet.create({
     left: 0,
   },
 });
+
+export default React.memo(ShimmerSweep);

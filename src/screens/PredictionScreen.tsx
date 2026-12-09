@@ -6,7 +6,7 @@
  * Prototype — siap dihubungkan ke ML API di sprint berikutnya.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -25,7 +25,7 @@ import StatusBadge from '../components/StatusBadge';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
 import AnimatedSegmentedControl from '../components/AnimatedSegmentedControl';
 import GlowCard from '../components/GlowCard';
-import AnimatedOccupancyBar from '../components/AnimatedOccupancyBar';
+import OccupancyBar from '../components/OccupancyBar';
 import { ClayFloatingShapes, ClayIconBadge } from '../components/clay';
 import {
   BorderRadius,
@@ -42,6 +42,15 @@ import { useResponsive } from '../utils/responsive';
 
 type DayTab = 'today' | 'tomorrow';
 
+const DAY_OPTIONS: {
+  value: DayTab;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+}[] = [
+  { value: 'today', label: 'Hari Ini', icon: 'today-outline' },
+  { value: 'tomorrow', label: 'Besok', icon: 'calendar-outline' },
+];
+
 export default function PredictionScreen() {
   const router = useRouter();
   const { horizontalPadding, isWide } = useResponsive();
@@ -49,17 +58,41 @@ export default function PredictionScreen() {
   const { isDark } = useTheme();
   const [activeDay, setActiveDay] = useState<DayTab>('today');
 
-  const predictionData = activeDay === 'today' ? predictionDataToday : predictionDataTomorrow;
+  const predictionData =
+    activeDay === 'today' ? predictionDataToday : predictionDataTomorrow;
 
   // Best recommendation for early arrival
-  const recommendation = getRecommendations(parkingAreas, 1)[0];
+  const recommendation = useMemo(
+    () => getRecommendations(parkingAreas, 1)[0],
+    []
+  );
+
+  const chartData = useMemo<ChartDataPoint[]>(
+    () =>
+      predictionData.map((p, idx) => ({
+        label: p.time,
+        value: p.occupancy,
+        // Highlight the current-ish hour
+        highlight: idx === Math.floor(predictionData.length / 2),
+      })),
+    [predictionData]
+  );
+
+  const peakSuggestionTime = useMemo(
+    () => predictionData.find((p) => p.occupancy > 60)?.time ?? '10:00',
+    [predictionData]
+  );
+
+  const handleOpenParking = useCallback(() => {
+    router.push('/(tabs)/parking' as any);
+  }, [router]);
 
   return (
     <AnimatedPageTransition style={{ flex: 1 }}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         {/* SOFT CLAY HEADER SECTION */}
         <View style={[styles.purpleHeader, { backgroundColor: isDark ? '#24224A' : colors.primary }]}>
-          <ClayFloatingShapes variant="header" />
+          <ClayFloatingShapes variant="header" animated={false} />
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
           <SafeAreaView>
@@ -101,10 +134,7 @@ export default function PredictionScreen() {
             value={activeDay}
             onChange={setActiveDay}
             style={{ marginBottom: Spacing.lg }}
-            options={[
-              { value: 'today', label: 'Hari Ini', icon: 'today-outline' },
-              { value: 'tomorrow', label: 'Besok', icon: 'calendar-outline' },
-            ]}
+            options={DAY_OPTIONS}
           />
 
           {/* Full prediction chart — OccupancyChart (animated bars) */}
@@ -116,12 +146,7 @@ export default function PredictionScreen() {
             ]}
           >
             <OccupancyChart
-              data={predictionData.map((p, idx) => ({
-                label: p.time,
-                value: p.occupancy,
-                // Highlight the current-ish hour
-                highlight: idx === Math.floor(predictionData.length / 2),
-              } as ChartDataPoint))}
+              data={chartData}
               height={180}
               showYAxis
             />
@@ -148,7 +173,7 @@ export default function PredictionScreen() {
                   >
                     <Text style={[styles.hourTime, { color: colors.textPrimary }]}>{point.time}</Text>
                     <View style={{ flex: 1, marginHorizontal: Spacing.sm }}>
-                      <AnimatedOccupancyBar percent={point.occupancy} height={8} />
+                      <OccupancyBar percent={point.occupancy} height={8} />
                     </View>
                     <Text style={[styles.hourValue, { color }]}>
                       {point.occupancy}%
@@ -165,7 +190,7 @@ export default function PredictionScreen() {
             <GlowCard
               glowColor={colors.primary}
               style={{ marginHorizontal: 0, marginTop: Spacing.sm }}
-              onPress={() => router.push('/(tabs)/parking' as any)}
+              onPress={handleOpenParking}
               haptic
               innerStyle={styles.suggestionCard}
             >
@@ -176,7 +201,7 @@ export default function PredictionScreen() {
               <Text style={[styles.suggestionBody, { color: colors.textSecondary }]}>
                 Disarankan datang sebelum{' '}
                 <Text style={[styles.suggestionHighlight, { color: colors.primary }]}>
-                  {predictionData.find((p) => p.occupancy > 60)?.time ?? '10:00'}
+                  {peakSuggestionTime}
                 </Text>{' '}
                 atau memilih area{' '}
                 <Text style={[styles.suggestionHighlight, { color: colors.primary }]}>

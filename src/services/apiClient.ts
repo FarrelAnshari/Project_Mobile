@@ -49,7 +49,7 @@ export class ApiError extends Error {
 // Callback untuk notifikasi ketika token expired (401 Unauthorized)
 let onUnauthorizedCallback: (() => void) | null = null;
 
-export function setOnUnauthorizedCallback(cb: () => void) {
+export function setOnUnauthorizedCallback(cb: (() => void) | null) {
   onUnauthorizedCallback = cb;
 }
 

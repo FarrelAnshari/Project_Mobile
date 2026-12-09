@@ -26,9 +26,9 @@ interface Props {
   itemStyle?: StyleProp<ViewStyle>;
 }
 
-export default function StaggerList({
+function StaggerList({
   children,
-  staggerDelay = 80,
+  staggerDelay = 40,
   initialDelay = 0,
   itemStyle,
 }: Props) {
@@ -39,10 +39,9 @@ export default function StaggerList({
       {childArray.map((child, index) => (
         <Animated.View
           key={index}
-          entering={FadeInDown.delay(initialDelay + index * staggerDelay)
-            .springify()
-            .damping(16)
-            .stiffness(180)}
+          entering={FadeInDown.delay(
+            initialDelay + Math.min(index, 5) * staggerDelay
+          ).duration(220)}
           style={itemStyle}
         >
           {child}
@@ -51,3 +50,5 @@ export default function StaggerList({
     </>
   );
 }
+
+export default React.memo(StaggerList);

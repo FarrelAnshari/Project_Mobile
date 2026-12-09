@@ -9,6 +9,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { getOccupancyBarColor } from '../utils/parkingStatus';
+import { useThemeColors } from '../hooks/useThemeColors';
 import { Colors, FontSize, FontWeight, BorderRadius } from '../constants/theme';
 
 interface Props {
@@ -17,11 +18,12 @@ interface Props {
   height?: number;
 }
 
-export default function OccupancyBar({
+function OccupancyBar({
   percent,
   showLabel = true,
   height = 8,
 }: Props) {
+  const colors = useThemeColors();
   const clampedPercent = Math.max(0, Math.min(100, percent));
   const barColor = getOccupancyBarColor(clampedPercent);
 
@@ -32,7 +34,7 @@ export default function OccupancyBar({
       accessibilityValue={{ min: 0, max: 100, now: clampedPercent }}
       style={styles.container}
     >
-      <View style={[styles.track, { height }]}>
+      <View style={[styles.track, { height, backgroundColor: colors.surfaceSoft }]}>
         <View
           style={[
             styles.fill,
@@ -76,3 +78,5 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 });
+
+export default React.memo(OccupancyBar);

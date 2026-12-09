@@ -20,7 +20,7 @@ interface Props {
   size?: 'sm' | 'md' | 'lg';
 }
 
-export default function StatusBadge({ status, size = 'md' }: Props) {
+function StatusBadge({ status, size = 'md' }: Props) {
   const color = getStatusColor(status);
   const bgColor = getStatusBgColor(status);
   const icon = getStatusIcon(status);
@@ -104,3 +104,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
   },
 });
+
+export default React.memo(StatusBadge);
