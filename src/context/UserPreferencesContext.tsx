@@ -23,6 +23,7 @@ import {
   saveData,
   STORAGE_KEYS,
 } from '../services/asyncStorageService';
+import { logger } from '../utils/logger';
 import { UserProfile } from '../services/authService';
 import { useAuth } from './AuthContext';
 
@@ -159,7 +160,7 @@ export function UserPreferencesProvider({
           lastSavedAt: restoredSavedAt,
         };
       } catch (error) {
-        console.warn('[UserPreferences] Gagal memulihkan preferensi:', error);
+        logger.warn('[UserPreferences] Gagal memulihkan preferensi:', error);
       } finally {
         if (isMounted) {
           setIsHydrated(true);

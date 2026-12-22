@@ -15,6 +15,7 @@
  */
 
 import { API_CONFIG } from '../config/api';
+import { logger } from '../utils/logger';
 import { saveData, getData, STORAGE_KEYS } from './asyncStorageService';
 import {
   saveSecureData,
@@ -333,7 +334,7 @@ export async function restoreSession(): Promise<UserProfile | null> {
       createdAt: new Date().toISOString(),
     };
   } catch (error) {
-    console.warn('[authService] Gagal memulihkan sesi:', error);
+    logger.warn('[authService] Gagal memulihkan sesi:', error);
     return null;
   }
 }
@@ -352,7 +353,7 @@ export async function logout(): Promise<void> {
     // Hapus data profile non-sensitif dari AsyncStorage
     await saveData(STORAGE_KEYS.USER_PROFILE, null);
   } catch (error) {
-    console.warn('[authService] Error saat logout:', error);
+    logger.warn('[authService] Error saat logout:', error);
   }
 }
 

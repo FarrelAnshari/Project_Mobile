@@ -14,6 +14,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { logger } from '../utils/logger';
 
 // Keys yang digunakan di AsyncStorage
 export const STORAGE_KEYS = {
@@ -37,7 +38,7 @@ export async function saveData<T>(key: string, value: T): Promise<void> {
     const json = JSON.stringify(value);
     await AsyncStorage.setItem(key, json);
   } catch {
-    console.warn('[AsyncStorage] Gagal menyimpan key:', key);
+    logger.warn('[AsyncStorage] Gagal menyimpan key:', key);
   }
 }
 
@@ -50,7 +51,7 @@ export async function getData<T>(key: string): Promise<T | null> {
     if (json == null) return null;
     return JSON.parse(json) as T;
   } catch {
-    console.warn('[AsyncStorage] Gagal membaca key:', key);
+    logger.warn('[AsyncStorage] Gagal membaca key:', key);
     return null;
   }
 }
@@ -62,7 +63,7 @@ export async function removeData(key: string): Promise<void> {
   try {
     await AsyncStorage.removeItem(key);
   } catch {
-    console.warn('[AsyncStorage] Gagal menghapus key:', key);
+    logger.warn('[AsyncStorage] Gagal menghapus key:', key);
   }
 }
 
@@ -73,7 +74,7 @@ export async function setString(key: string, value: string): Promise<void> {
   try {
     await AsyncStorage.setItem(key, value);
   } catch {
-    console.warn('[AsyncStorage] Gagal menyimpan string key:', key);
+    logger.warn('[AsyncStorage] Gagal menyimpan string key:', key);
   }
 }
 
@@ -84,7 +85,7 @@ export async function getString(key: string): Promise<string | null> {
   try {
     return await AsyncStorage.getItem(key);
   } catch {
-    console.warn('[AsyncStorage] Gagal membaca string key:', key);
+    logger.warn('[AsyncStorage] Gagal membaca string key:', key);
     return null;
   }
 }

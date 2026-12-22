@@ -1,0 +1,25 @@
+{
+  "name": "parkin-promo-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video animasi iklan vertikal Instagram Reels (1080x1920, 30fps) untuk aplikasi Parkin",
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "build:video": "remotion render src/index.ts ParkinPromo out/parkin-promo.mp4",
+    "generate:vo": "python scripts/generate-vo.py",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.290",
+    "@remotion/cli": "^4.0.290",
+    "@remotion/renderer": "^4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -9,6 +9,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { logger } from '../utils/logger';
 
 export const CACHE_KEYS = {
   PARKING_AREAS: 'parkin_cached_parking_areas',
@@ -49,14 +50,14 @@ export async function cacheApiResponse<T>(key: string, data: T): Promise<void> {
       window.localStorage.setItem(key, jsonString);
     }
   } catch (err) {
-    console.warn('[CacheService] Gagal menulis ke localStorage:', err);
+    logger.warn('[CacheService] Gagal menulis ke localStorage:', err);
   }
 
   try {
     // 2. Simpan juga ke AsyncStorage (mendukung React Native Web & Mobile)
     await AsyncStorage.setItem(key, jsonString);
   } catch (err) {
-    console.warn('[CacheService] Gagal menulis ke AsyncStorage:', err);
+    logger.warn('[CacheService] Gagal menulis ke AsyncStorage:', err);
   }
 }
 
@@ -74,7 +75,7 @@ export async function getCachedApiResponse<T>(
       rawJson = window.localStorage.getItem(key);
     }
   } catch (err) {
-    console.warn('[CacheService] Gagal membaca dari localStorage:', err);
+    logger.warn('[CacheService] Gagal membaca dari localStorage:', err);
   }
 
   // 2. Fallback ke AsyncStorage jika localStorage kosong atau di native
@@ -82,7 +83,7 @@ export async function getCachedApiResponse<T>(
     try {
       rawJson = await AsyncStorage.getItem(key);
     } catch (err) {
-      console.warn('[CacheService] Gagal membaca dari AsyncStorage:', err);
+      logger.warn('[CacheService] Gagal membaca dari AsyncStorage:', err);
     }
   }
 

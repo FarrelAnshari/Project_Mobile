@@ -13,8 +13,8 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ApiError } from '../services/apiClient';
-import { ParkingApiError } from '../services/parkingApi';
+import type { ErrorType } from '../components/ErrorState';
+import { classifyError } from '../utils/errorHandler';
 
 export interface UseFetchOptions<T> {
   /** Data awal sebelum fetch selesai (opsional) */
@@ -46,28 +46,16 @@ export interface UseFetchResult<T> {
   error: Error | null;
   /** String pesan error ramah pengguna yang siap ditampilkan di UI */
   errorMessage: string | null;
+  /** Tipe error terklasifikasi untuk komponen ErrorState */
+  errorType: ErrorType;
+  /** Judul error ramah pengguna */
+  errorTitle: string | null;
   /** Fungsi untuk memicu pengambilan data ulang (Retry / Refresh) */
   refetch: (isManualRefresh?: boolean) => Promise<T | null>;
   /** Fungsi untuk memperbarui state data secara manual (optimistic update) */
   setData: React.Dispatch<React.SetStateAction<T | undefined>>;
   /** Helper mutate state */
   mutate: (newData: T | ((prev: T | undefined) => T)) => void;
-}
-
-function extractErrorMessage(err: unknown): string {
-  if (err instanceof ApiError) {
-    return err.message;
-  }
-  if (err instanceof ParkingApiError) {
-    return err.message;
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-  if (typeof err === 'string') {
-    return err;
-  }
-  return 'Gagal memuat data dari server. Silakan coba beberapa saat lagi.';
 }
 
 export function useFetch<T>(
@@ -88,6 +76,8 @@ export function useFetch<T>(
   const [isRefetching, setIsRefetching] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorType, setErrorType] = useState<ErrorType>('generic');
+  const [errorTitle, setErrorTitle] = useState<string | null>(null);
 
   // Simpan referensi fetchFn dan callbacks agar tidak memicu re-render tak perlu
   const fetchFnRef = useRef(fetchFn);
@@ -128,6 +118,7 @@ export function useFetch<T>(
       }
       setError(null);
       setErrorMessage(null);
+      setErrorTitle(null);
 
       let attempts = 0;
       const maxAttempts = 1 + (retryCount > 0 ? retryCount : 0);
@@ -141,6 +132,7 @@ export function useFetch<T>(
           setData(result);
           setError(null);
           setErrorMessage(null);
+          setErrorTitle(null);
           setIsLoading(false);
           setIsRefetching(false);
 
@@ -164,10 +156,12 @@ export function useFetch<T>(
           if (!isMountedRef.current) return null;
 
           const standardError = err instanceof Error ? err : new Error(String(err));
-          const friendlyMsg = extractErrorMessage(err);
+          const normalized = classifyError(err);
 
           setError(standardError);
-          setErrorMessage(friendlyMsg);
+          setErrorMessage(normalized.userMessage);
+          setErrorType(normalized.errorStateType);
+          setErrorTitle(normalized.title);
           setIsLoading(false);
           setIsRefetching(false);
 
@@ -205,6 +199,8 @@ export function useFetch<T>(
     isSuccess: error === null && data !== undefined,
     error,
     errorMessage,
+    errorType,
+    errorTitle,
     refetch,
     setData,
     mutate,

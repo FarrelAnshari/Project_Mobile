@@ -24,8 +24,11 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
+  useColorScheme,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ENV } from '../config/env';
+import { logger } from '../utils/logger';
 
 // ============================================================
 // Types
@@ -66,9 +69,11 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     this.setState({ errorInfo: info });
 
-    // Log ke console (production: bisa dikirim ke Sentry/Crashlytics)
-    console.error('[ErrorBoundary] Unhandled render error:', error);
-    console.error('[ErrorBoundary] Component stack:', info.componentStack);
+    // Log aman (otomatis menyamarkan data sensitif & non-aktif detail di production)
+    logger.error('[ErrorBoundary] Unhandled render error:', error);
+    if (ENV.DEBUG_MODE) {
+      logger.debug('[ErrorBoundary] Component stack:', info.componentStack);
+    }
 
     this.props.onError?.(error, info);
   }
@@ -106,24 +111,26 @@ function DefaultErrorFallback({
   error: Error | null;
   onReset: () => void;
 }) {
-  const isDev = __DEV__;
+  const showDebugDetails = ENV.DEBUG_MODE && __DEV__;
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <View style={[styles.container, isDark && { backgroundColor: '#131426' }]}>
+      <View style={[styles.card, isDark && { backgroundColor: '#1D1F38' }]}>
         {/* Icon */}
-        <View style={styles.iconCircle}>
-          <Ionicons name="bug-outline" size={40} color="#EF4444" />
+        <View style={[styles.iconCircle, isDark && { backgroundColor: 'rgba(244,63,94,0.16)' }]}>
+          <Ionicons name="alert-circle-outline" size={40} color="#F43F5E" />
         </View>
 
         {/* Title */}
-        <Text style={styles.title}>Terjadi Kesalahan</Text>
-        <Text style={styles.subtitle}>
-          Aplikasi mengalami error yang tidak terduga. Silakan coba muat ulang halaman.
+        <Text style={[styles.title, isDark && { color: '#F8FAFC' }]}>Terjadi Kendala</Text>
+        <Text style={[styles.subtitle, isDark && { color: '#A8B1CE' }]}>
+          Aplikasi mengalami kendala yang tidak terduga. Silakan coba muat ulang halaman.
         </Text>
 
-        {/* Dev-only error details */}
-        {isDev && error && (
+        {/* Debug-only error details (mati di production) */}
+        {showDebugDetails && error && (
           <ScrollView style={styles.errorBox} contentContainerStyle={{ padding: 12 }}>
             <Text style={styles.errorName}>{error.name}</Text>
             <Text style={styles.errorMessage}>{error.message}</Text>
@@ -142,8 +149,8 @@ function DefaultErrorFallback({
           <Text style={styles.resetBtnText}>Muat Ulang Halaman</Text>
         </TouchableOpacity>
 
-        <Text style={styles.hint}>
-          Jika masalah berlanjut, silakan restart aplikasi.
+        <Text style={[styles.hint, isDark && { color: '#717B9E' }]}>
+          Jika masalah berlanjut, silakan buka kembali aplikasi Parkin.
         </Text>
       </View>
     </View>

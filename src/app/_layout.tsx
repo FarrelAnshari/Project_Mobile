@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import OfflineBanner from '../components/OfflineBanner';
 import { Colors } from '../constants/theme';
@@ -353,6 +354,7 @@ function NavigationGuard({ children }: { children: React.ReactNode }) {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
       <ErrorBoundary>
       <ThemeProvider>
         <OnlineStatusProvider>
@@ -437,6 +439,7 @@ export default function RootLayout() {
         </OnlineStatusProvider>
       </ThemeProvider>
     </ErrorBoundary>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

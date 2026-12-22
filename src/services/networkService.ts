@@ -10,6 +10,7 @@
  */
 
 import { Platform } from 'react-native';
+import { logger } from '../utils/logger';
 
 export interface NetworkStateInfo {
   isConnected: boolean;
@@ -66,7 +67,7 @@ export async function isNetworkAvailable(): Promise<boolean> {
     lastKnownOnline = online;
     return online;
   } catch (err) {
-    console.warn('[NetworkService] Gagal memeriksa status jaringan:', err);
+    logger.warn('[NetworkService] Gagal memeriksa status jaringan:', err);
     // Jika gagal mendeteksi, jangan blokir request (fallback optimistic)
     return lastKnownOnline;
   }
@@ -96,7 +97,7 @@ export async function getNetworkDetails(): Promise<NetworkStateInfo> {
       type: 'unknown',
     };
   } catch (err) {
-    console.warn('[NetworkService] Gagal mendapatkan detail jaringan:', err);
+    logger.warn('[NetworkService] Gagal mendapatkan detail jaringan:', err);
     return {
       isConnected: lastKnownOnline,
       isInternetReachable: lastKnownOnline,

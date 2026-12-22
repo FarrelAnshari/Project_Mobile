@@ -12,8 +12,8 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { predictionDataToday, predictionDataTomorrow } from '../data/predictionData';
@@ -95,7 +95,7 @@ export default function PredictionScreen() {
           <ClayFloatingShapes variant="header" animated={false} />
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
-          <SafeAreaView>
+          <SafeAreaView edges={['top']}>
             <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
               <View style={styles.headerTop}>
                 <Text style={styles.headerTitle}>Prediksi Kepadatan</Text>

@@ -15,6 +15,7 @@ import {
   SendPushResult,
 } from '../types/notification';
 import { getData, saveData } from './asyncStorageService';
+import { logger } from '../utils/logger';
 
 export const PUSH_TOKEN_STORAGE_KEY = 'parkin_push_token';
 export const NOTIFICATION_HISTORY_STORAGE_KEY = 'parkin_notification_history';
@@ -32,7 +33,7 @@ if (Platform.OS !== 'web') {
       }),
     });
   } catch (err) {
-    console.warn('[PARKIN Notif] Gagal mengatur notification handler:', err);
+    logger.warn('[PARKIN Notif] Gagal mengatur notification handler:', err);
   }
 }
 
@@ -56,7 +57,7 @@ export async function setupAndroidNotificationChannel(): Promise<void> {
       lightColor: '#6366F1',
     });
   } catch (err) {
-    console.warn('[PARKIN Notif] Gagal membuat channel Android:', err);
+    logger.warn('[PARKIN Notif] Gagal membuat channel Android:', err);
   }
 }
 
@@ -151,7 +152,7 @@ export async function registerDeviceForPushNotifications(
       );
       token = tokenRes.data;
     } catch (err) {
-      console.warn(
+      logger.warn(
         '[PARKIN Notif] Tidak dapat mengambil Expo Push Token asli (menggunakan token lokal perangkat):',
         err
       );
@@ -164,7 +165,7 @@ export async function registerDeviceForPushNotifications(
     isFallbackToken = true;
   }
 
-  console.log('[PARKIN Push Token]', token);
+  logger.debug('[PARKIN Notif] Push token siap disimpan.');
 
   // Simpan secara lokal di AsyncStorage
   await saveData(PUSH_TOKEN_STORAGE_KEY, {
