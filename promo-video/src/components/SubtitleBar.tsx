@@ -1,5 +1,5 @@
 import React from 'react';
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { SubtitleCue } from '../audioTimings';
 import { BRAND, FONT_FAMILY, REELS_SAFE } from '../theme';
 
@@ -9,35 +9,49 @@ interface SubtitleBarProps {
 }
 
 /**
- * Subtitle dinamis gaya Instagram Reels dengan zona aman bawah (>= 350px)
- * agar tidak tertutup caption/audio bar bawaan Instagram.
+ * Subtitle karaoke progresif HD 60fps dengan glass pill, specular hairline rim,
+ * dan sorotan kata aktif yang lembut.
  */
 export const SubtitleBar: React.FC<SubtitleBarProps> = ({
   cues,
-  accentColor = BRAND.primary,
+  accentColor = BRAND.gold,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const activeCue = cues.find((c) => frame >= c.startFrame && frame <= c.endFrame + 8);
+  const tailFrames = Math.max(6, Math.round(fps * 0.25));
+  const activeCue = cues.find((c) => frame >= c.startFrame && frame <= c.endFrame + tailFrames);
   if (!activeCue) return null;
 
   const localFrame = Math.max(0, frame - activeCue.startFrame);
+  const cueSpan = Math.max(1, activeCue.endFrame - activeCue.startFrame);
+  const progress = Math.min(1, Math.max(0, localFrame / cueSpan));
+
   const pop = spring({
     frame: localFrame,
     fps,
-    config: { damping: 14, stiffness: 220, mass: 0.7 },
+    config: { damping: 16, stiffness: 240, mass: 0.65 },
   });
 
   const fadeOut = interpolate(
     frame,
-    [activeCue.endFrame, activeCue.endFrame + 8],
+    [activeCue.endFrame, activeCue.endFrame + tailFrames],
     [1, 0],
-    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+    {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+      easing: Easing.out(Easing.quad),
+    }
   );
 
-  const scale = interpolate(pop, [0, 1], [0.88, 1]);
-  const translateY = interpolate(pop, [0, 1], [16, 0]);
+  const scale = interpolate(pop, [0, 1], [0.93, 1]);
+  const translateY = interpolate(pop, [0, 1], [14, 0]);
+
+  const words = activeCue.text.split(' ').filter(Boolean);
+  const activeWordIdx = Math.min(
+    words.length - 1,
+    Math.floor(progress * words.length * 1.04)
+  );
 
   return (
     <div
@@ -54,12 +68,12 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
     >
       <div
         style={{
-          background: 'rgba(26, 32, 66, 0.92)',
-          border: `3px solid ${accentColor}`,
+          background: 'linear-gradient(180deg, rgba(28, 34, 70, 0.94) 0%, rgba(16, 20, 46, 0.96) 100%)',
+          border: `2.5px solid ${accentColor}`,
           borderRadius: 28,
-          padding: '20px 36px',
-          maxWidth: 920,
-          boxShadow: '0 18px 40px rgba(26, 32, 66, 0.28)',
+          padding: '16px 34px',
+          maxWidth: 940,
+          boxShadow: '0 18px 42px rgba(12, 16, 40, 0.38), inset 0 1.5px 0 rgba(255,255,255,0.18)',
           transform: `translateY(${translateY}px) scale(${scale})`,
           opacity: fadeOut,
         }}
@@ -67,15 +81,39 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
         <div
           style={{
             fontFamily: FONT_FAMILY,
-            fontSize: 40,
+            fontSize: 38,
             fontWeight: 800,
             lineHeight: 1.24,
-            color: BRAND.white,
             textAlign: 'center',
-            letterSpacing: -0.6,
+            letterSpacing: -0.5,
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            columnGap: 13,
+            rowGap: 4,
           }}
         >
-          {activeCue.text}
+          {words.map((word, idx) => {
+            const isCurrent = idx === activeWordIdx;
+            const isPast = idx < activeWordIdx;
+            return (
+              <span
+                key={`${activeCue.startFrame}-${idx}`}
+                style={{
+                  color: isCurrent
+                    ? BRAND.gold
+                    : isPast
+                      ? BRAND.white
+                      : 'rgba(255, 255, 255, 0.72)',
+                  transform: isCurrent ? 'scale(1.05)' : 'scale(1)',
+                  display: 'inline-block',
+                  textShadow: isCurrent ? '0 0 18px rgba(251, 191, 36, 0.42)' : 'none',
+                }}
+              >
+                {word}
+              </span>
+            );
+          })}
         </div>
       </div>
     </div>

@@ -60,6 +60,10 @@ module.exports = ({ config }) => {
       debugMode,
       apiUrl,
       apiTimeoutMs,
+      eas: {
+        ...(config.extra?.eas || {}),
+        projectId: '1898c8db-4956-4f94-a6b5-8a79bccf035d',
+      },
     },
   };
 };

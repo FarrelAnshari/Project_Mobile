@@ -1,5 +1,5 @@
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { BRAND } from '../theme';
 
 export type CharacterMood =
@@ -18,10 +18,10 @@ interface CharacterProps {
 }
 
 /**
- * Karakter SVG orisinal bergaya 2D flat vector anak muda Indonesia:
- * - Rambut gelap bergelombang modern dengan poni rapi
- * - Jaket varsity kasual ungu Clay Violet + lengan krem & kerah garis putih
- * - Animasi kedip mata, gerakan mulut saat bicara, gestur tangan, keringat & sparkle
+ * Karakter SVG HD bergaya shaded 2D vector anak muda Indonesia:
+ * - Multi-stop radial/linear gradients pada kulit, rambut, jaket varsity, lengan & sepatu
+ * - Semua animasi dinormalisasi ke waktu (detik = frame / fps) agar super mulus di 60fps
+ * - geometricPrecision rendering agar tepi tetap tajam di resolusi 1080x1920
  */
 export const Character: React.FC<CharacterProps> = ({
   mood,
@@ -30,48 +30,45 @@ export const Character: React.FC<CharacterProps> = ({
   style,
 }) => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
 
-  // Gerakan bernapas halus
-  const breathe = Math.sin(frame * 0.1) * 4;
+  // Gerakan bernapas & gestur mulus berbasis waktu (detik)
+  const breathe = Math.sin(t * 3.0) * 3.8;
   const headTilt =
     mood === 'confused'
-      ? Math.sin(frame * 0.12) * 5 - 4
+      ? Math.sin(t * 3.6) * 5 - 4
       : mood === 'rushed'
-        ? Math.sin(frame * 0.35) * 4 + 4
+        ? Math.sin(t * 10.5) * 4 + 4
         : mood === 'stressed'
-          ? Math.sin(frame * 0.45) * 2.5
-          : Math.sin(frame * 0.08) * 2.5;
+          ? Math.sin(t * 13.5) * 2.5
+          : Math.sin(t * 2.4) * 2.5;
 
-  // Kedip mata otomatis tiap ~95 frame
-  const blinkPhase = frame % 95;
-  const isBlinking = blinkPhase >= 88 && blinkPhase <= 92;
+  // Kedip mata otomatis tiap ~3.2 detik
+  const blinkMod = t % 3.2;
+  const isBlinking = blinkMod >= 2.95 && blinkMod <= 3.1;
 
   // Mulut bicara saat narasi aktif
-  const talkOpen = isSpeaking ? Math.abs(Math.sin(frame * 0.45)) : 0;
+  const talkOpen = isSpeaking ? Math.abs(Math.sin(t * 13.5)) : 0;
 
-  // Ayunan tangan
-  const wave = Math.sin(frame * 0.22) * 14;
-  const rushSwing = Math.sin(frame * 0.38) * 22;
+  // Ayunan tangan mulus
+  const wave = Math.sin(t * 6.6) * 14;
+  const rushSwing = Math.sin(t * 11.4) * 22;
 
   // Tetes keringat animasi
-  const sweatY = (frame * 2.2) % 36;
+  const sweatY = (t * 66) % 36;
   const sweatOpacity = 1 - sweatY / 36;
 
-  // Warna kulit hangat natural Indonesia
   const skin = '#F2C19E';
-  const skinShadow = '#E2A880';
+  const skinShadow = '#DDA076';
   const hair = '#231D2D';
-  const hairHighlight = '#3F3452';
   const cheek = '#F48C8C';
 
-  // Sudut lengan kiri & kanan berdasarkan mood
-  // Di SVG (lengan menghadap ke bawah): +angle = searah jarum jam (ke kiri/keluar untuk lengan kiri)
-  //                                      -angle = berlawanan jarum jam (ke kanan/keluar untuk lengan kanan)
   const leftArmAngle =
     mood === 'rushed'
       ? 36 + rushSwing
       : mood === 'stressed'
-        ? 130 + Math.sin(frame * 0.3) * 6
+        ? 130 + Math.sin(t * 9.0) * 6
         : mood === 'confused'
           ? 24
           : mood === 'happy' || mood === 'relieved'
@@ -82,11 +79,11 @@ export const Character: React.FC<CharacterProps> = ({
     mood === 'rushed'
       ? -36 + rushSwing
       : mood === 'stressed'
-        ? -130 - Math.sin(frame * 0.3) * 6
+        ? -130 - Math.sin(t * 9.0) * 6
         : mood === 'confused'
-          ? -122 + Math.sin(frame * 0.16) * 6
+          ? -122 + Math.sin(t * 4.8) * 6
           : mood === 'pointing'
-            ? -86 + Math.sin(frame * 0.15) * 5
+            ? -86 + Math.sin(t * 4.5) * 5
             : mood === 'happy'
               ? -128 + wave
               : -30;
@@ -104,43 +101,86 @@ export const Character: React.FC<CharacterProps> = ({
         viewBox="0 0 420 540"
         width="100%"
         height="100%"
+        shapeRendering="geometricPrecision"
         style={{ overflow: 'visible' }}
       >
+        <defs>
+          <radialGradient id="pkSkinGrad" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stopColor="#FAD5B8" />
+            <stop offset="68%" stopColor={skin} />
+            <stop offset="100%" stopColor="#E1A47A" />
+          </radialGradient>
+          <linearGradient id="pkJacketGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#8575FF" />
+            <stop offset="52%" stopColor={BRAND.primary} />
+            <stop offset="100%" stopColor="#4F3FC9" />
+          </linearGradient>
+          <linearGradient id="pkSleeveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="70%" stopColor="#F5F0E6" />
+            <stop offset="100%" stopColor="#E4DDD0" />
+          </linearGradient>
+          <linearGradient id="pkHairGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stopColor="#3B3150" />
+            <stop offset="48%" stopColor="#241D30" />
+            <stop offset="100%" stopColor="#16111F" />
+          </linearGradient>
+          <linearGradient id="pkPantGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#333C64" />
+            <stop offset="100%" stopColor="#1E2440" />
+          </linearGradient>
+          <linearGradient id="pkShoeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#E2E8F0" />
+          </linearGradient>
+        </defs>
+
         {/* Bayangan lembut di lantai */}
         <ellipse
           cx="210"
-          cy="505"
-          rx={110 - breathe * 0.8}
+          cy="506"
+          rx={112 - breathe * 0.9}
           ry="20"
-          fill="rgba(26, 32, 66, 0.12)"
+          fill="rgba(26, 32, 66, 0.14)"
         />
 
         {/* Tubuh + Animasi napas */}
         <g transform={`translate(0, ${breathe})`}>
-          {/* Celana / Bagian bawah */}
-          <rect x="148" y="405" width="52" height="84" rx="22" fill="#2A3152" />
-          <rect x="220" y="405" width="52" height="84" rx="22" fill="#2A3152" />
+          {/* Celana */}
+          <rect x="148" y="405" width="52" height="84" rx="22" fill="url(#pkPantGrad)" />
+          <rect x="220" y="405" width="52" height="84" rx="22" fill="url(#pkPantGrad)" />
           {/* Sepatu kasual */}
-          <rect x="134" y="472" width="70" height="32" rx="16" fill={BRAND.white} stroke="#CBD5E1" strokeWidth="3" />
-          <rect x="216" y="472" width="70" height="32" rx="16" fill={BRAND.white} stroke="#CBD5E1" strokeWidth="3" />
+          <rect x="134" y="472" width="70" height="32" rx="16" fill="url(#pkShoeGrad)" stroke="#CBD5E1" strokeWidth="2.5" />
+          <rect x="216" y="472" width="70" height="32" rx="16" fill="url(#pkShoeGrad)" stroke="#CBD5E1" strokeWidth="2.5" />
           <rect x="134" y="492" width="70" height="12" rx="6" fill={BRAND.primary} />
           <rect x="216" y="492" width="70" height="12" rx="6" fill={BRAND.primary} />
+          <ellipse cx="160" cy="480" rx="16" ry="3.5" fill="#FFFFFF" opacity="0.65" />
+          <ellipse cx="242" cy="480" rx="16" ry="3.5" fill="#FFFFFF" opacity="0.65" />
 
           {/* Badan — Jaket Varsity Ungu Parkin */}
           <path
             d="M126 286 C126 254, 160 244, 210 244 C260 244, 294 254, 294 286 L286 420 C286 432, 276 440, 264 440 L156 440 C144 440, 134 432, 134 420 Z"
-            fill={BRAND.primary}
+            fill="url(#pkJacketGrad)"
+          />
+          {/* Highlight bahu halus */}
+          <path
+            d="M140 282 C142 260, 168 250, 210 250 C252 250, 278 260, 280 282"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="3.5"
+            opacity="0.22"
+            strokeLinecap="round"
           />
           {/* Kaos dalam putih */}
-          <path d="M180 248 L240 248 L230 340 L190 340 Z" fill={BRAND.white} />
-          {/* Kancing & trim jaket varsity */}
-          <line x1="184" y1="250" x2="192" y2="436" stroke={BRAND.primaryDark} strokeWidth="5" />
-          <line x1="236" y1="250" x2="228" y2="436" stroke={BRAND.primaryDark} strokeWidth="5" />
+          <path d="M180 248 L240 248 L230 340 L190 340 Z" fill="#FFFFFF" />
+          {/* Kancing & trim jaket */}
+          <line x1="184" y1="250" x2="192" y2="436" stroke={BRAND.primaryDark} strokeWidth="4.5" opacity="0.65" />
+          <line x1="236" y1="250" x2="228" y2="436" stroke={BRAND.primaryDark} strokeWidth="4.5" opacity="0.65" />
           {/* Strip bawah jaket */}
           <rect x="134" y="422" width="152" height="18" rx="9" fill={BRAND.primaryDark} />
-          <rect x="138" y="429" width="144" height="4" rx="2" fill={BRAND.white} opacity="0.85" />
-          {/* Emblem huruf P kecil khas Parkin di dada kiri */}
-          <rect x="242" y="294" width="34" height="34" rx="9" fill="#F8F5EE" />
+          <rect x="138" y="429" width="144" height="4" rx="2" fill="#FFFFFF" opacity="0.88" />
+          {/* Emblem huruf P khas Parkin di dada kiri */}
+          <rect x="241" y="293" width="36" height="36" rx="10" fill="#FFFFFF" opacity="0.96" />
           <text
             x="259"
             y="320"
@@ -154,22 +194,22 @@ export const Character: React.FC<CharacterProps> = ({
           </text>
           {/* Kerah leher bergaris */}
           <path d="M168 248 Q210 278 252 248" fill="none" stroke={BRAND.primaryDark} strokeWidth="14" strokeLinecap="round" />
-          <path d="M172 249 Q210 274 248 249" fill="none" stroke={BRAND.white} strokeWidth="4" strokeLinecap="round" />
+          <path d="M172 249 Q210 274 248 249" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" />
 
-          {/* Lengan Kiri — Lengan Krem Jaket Varsity */}
+          {/* Lengan Kiri */}
           <g transform={`rotate(${leftArmAngle} 135 288)`}>
-            <rect x="108" y="276" width="50" height="122" rx="25" fill="#F8F5EE" stroke="#E6E1D6" strokeWidth="3" />
+            <rect x="108" y="276" width="50" height="122" rx="25" fill="url(#pkSleeveGrad)" stroke="#DDD7CB" strokeWidth="2.5" />
             <rect x="108" y="370" width="50" height="18" rx="9" fill={BRAND.primaryDark} />
-            <rect x="108" y="377" width="50" height="4" fill={BRAND.white} />
-            <circle cx="133" cy="404" r="22" fill={skin} />
+            <rect x="108" y="377" width="50" height="4" fill="#FFFFFF" />
+            <circle cx="133" cy="404" r="22" fill="url(#pkSkinGrad)" />
           </g>
 
-          {/* Lengan Kanan — Lengan Krem Jaket Varsity */}
+          {/* Lengan Kanan */}
           <g transform={`rotate(${rightArmAngle} 285 288)`}>
-            <rect x="262" y="276" width="50" height="122" rx="25" fill="#F8F5EE" stroke="#E6E1D6" strokeWidth="3" />
+            <rect x="262" y="276" width="50" height="122" rx="25" fill="url(#pkSleeveGrad)" stroke="#DDD7CB" strokeWidth="2.5" />
             <rect x="262" y="370" width="50" height="18" rx="9" fill={BRAND.primaryDark} />
-            <rect x="262" y="377" width="50" height="4" fill={BRAND.white} />
-            <circle cx="287" cy="404" r="22" fill={skin} />
+            <rect x="262" y="377" width="50" height="4" fill="#FFFFFF" />
+            <circle cx="287" cy="404" r="22" fill="url(#pkSkinGrad)" />
             {mood === 'relieved' && (
               <g transform="translate(274, 386) rotate(18)">
                 <rect x="0" y="0" width="38" height="62" rx="9" fill={BRAND.navy} />
@@ -184,10 +224,10 @@ export const Character: React.FC<CharacterProps> = ({
 
           {/* Kepala + Ekspresi */}
           <g transform={`rotate(${headTilt} 210 175)`}>
-            {/* Rambut belakang bergelombang */}
+            {/* Rambut belakang */}
             <path
               d="M122 150 C114 96, 152 54, 212 54 C272 54, 306 96, 298 152 C298 184, 286 202, 272 204 L148 204 C134 202, 122 182, 122 150 Z"
-              fill={hair}
+              fill="url(#pkHairGrad)"
             />
 
             {/* Telinga */}
@@ -195,27 +235,26 @@ export const Character: React.FC<CharacterProps> = ({
             <circle cx="288" cy="166" r="19" fill={skinShadow} />
 
             {/* Wajah */}
-            <rect x="134" y="88" width="152" height="148" rx="68" fill={skin} />
+            <rect x="134" y="88" width="152" height="148" rx="68" fill="url(#pkSkinGrad)" />
 
             {/* Pipi merona halus */}
-            <ellipse cx="164" cy="182" rx="14" ry="8" fill={cheek} opacity={mood === 'happy' || mood === 'relieved' ? 0.52 : 0.25} />
-            <ellipse cx="256" cy="182" rx="14" ry="8" fill={cheek} opacity={mood === 'happy' || mood === 'relieved' ? 0.52 : 0.25} />
+            <ellipse cx="164" cy="182" rx="15" ry="8.5" fill={cheek} opacity={mood === 'happy' || mood === 'relieved' ? 0.52 : 0.25} />
+            <ellipse cx="256" cy="182" rx="15" ry="8.5" fill={cheek} opacity={mood === 'happy' || mood === 'relieved' ? 0.52 : 0.25} />
 
-            {/* Rambut depan bergelombang modern + poni rapi */}
+            {/* Rambut depan bergelombang modern */}
             <path
               d="M124 148 C122 86, 166 56, 214 58 C258 60, 296 86, 296 144 C282 116, 258 108, 238 118 C220 96, 194 98, 174 118 C154 106, 136 122, 124 148 Z"
-              fill={hair}
+              fill="url(#pkHairGrad)"
             />
-            {/* Aksen gelombang jambul atas */}
+            {/* Aksen kilau jambul atas */}
             <path
               d="M168 78 Q196 46 238 66 Q262 78 274 96"
               fill="none"
-              stroke={hairHighlight}
-              strokeWidth="12"
+              stroke="#5A4B78"
+              strokeWidth="10"
               strokeLinecap="round"
-              opacity="0.7"
+              opacity="0.58"
             />
-            {/* Jambul samping kanan kecil */}
             <path
               d="M204 54 C214 38, 238 40, 246 58"
               fill="none"
@@ -255,17 +294,17 @@ export const Character: React.FC<CharacterProps> = ({
               </>
             ) : mood === 'stressed' ? (
               <>
-                <circle cx="174" cy="164" r="11" fill={BRAND.white} stroke={BRAND.navy} strokeWidth="3" />
+                <circle cx="174" cy="164" r="11" fill="#FFFFFF" stroke={BRAND.navy} strokeWidth="3" />
                 <circle cx="174" cy="164" r="4.5" fill={BRAND.navy} />
-                <circle cx="246" cy="164" r="11" fill={BRAND.white} stroke={BRAND.navy} strokeWidth="3" />
+                <circle cx="246" cy="164" r="11" fill="#FFFFFF" stroke={BRAND.navy} strokeWidth="3" />
                 <circle cx="246" cy="164" r="4.5" fill={BRAND.navy} />
               </>
             ) : (
               <>
                 <circle cx="174" cy="164" r="9.5" fill={BRAND.navy} />
-                <circle cx="177" cy="160" r="3" fill={BRAND.white} />
+                <circle cx="177.2" cy="160" r="3.2" fill="#FFFFFF" />
                 <circle cx="246" cy="164" r="9.5" fill={BRAND.navy} />
-                <circle cx="249" cy="160" r="3" fill={BRAND.white} />
+                <circle cx="249.2" cy="160" r="3.2" fill="#FFFFFF" />
               </>
             )}
 
@@ -303,29 +342,30 @@ export const Character: React.FC<CharacterProps> = ({
               />
             )}
 
-            {/* Tetes keringat animasi saat stressed/rushed/confused */}
+            {/* Tetes keringat animasi */}
             {(mood === 'stressed' || mood === 'rushed' || mood === 'confused') && (
               <g transform={`translate(292, ${110 + sweatY})`} opacity={sweatOpacity}>
                 <path
                   d="M0 0 C-10 14, -10 26, 0 26 C10 26, 10 14, 0 0 Z"
                   fill={BRAND.sky}
                 />
+                <ellipse cx="-2.5" cy="15" rx="1.8" ry="3.4" fill="#FFFFFF" opacity="0.65" />
               </g>
             )}
 
-            {/* Sparkles ceria saat happy/relieved */}
+            {/* Sparkles ceria */}
             {(mood === 'happy' || mood === 'relieved') && (
               <g>
                 <path
                   d="M312 86 L316 98 L328 102 L316 106 L312 118 L308 106 L296 102 L308 98 Z"
                   fill={BRAND.gold}
-                  transform={`scale(${0.8 + Math.sin(frame * 0.25) * 0.22})`}
+                  transform={`scale(${0.8 + Math.sin(t * 7.5) * 0.22})`}
                   style={{ transformOrigin: '312px 102px' }}
                 />
                 <path
                   d="M106 102 L109 111 L118 114 L109 117 L106 126 L103 117 L94 114 L103 111 Z"
                   fill={BRAND.mint}
-                  transform={`scale(${0.8 + Math.cos(frame * 0.25) * 0.22})`}
+                  transform={`scale(${0.8 + Math.cos(t * 7.5) * 0.22})`}
                   style={{ transformOrigin: '106px 114px' }}
                 />
               </g>

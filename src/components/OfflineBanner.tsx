@@ -9,7 +9,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Platform, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   cancelAnimation,
   useSharedValue,
@@ -95,7 +96,7 @@ function OfflineBanner() {
 
   return (
     <View style={styles.pointerEventsContainer} pointerEvents="box-none">
-      <SafeAreaView pointerEvents="box-none">
+      <SafeAreaView edges={['top']} pointerEvents="box-none">
         <Animated.View
           style={[
             styles.bannerContainer,
@@ -122,7 +123,7 @@ function OfflineBanner() {
 const styles = StyleSheet.create({
   pointerEventsContainer: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 48 : 28,
+    top: 6,
     left: 0,
     right: 0,
     zIndex: 99999,

@@ -8,7 +8,7 @@ Dokumen ini merupakan panduan rilis dan pengujian QA manual untuk membawa **Park
 
 1. **Responsive UI & Final Polish**
    - Menambahkan `SafeAreaProvider` di [src/app/_layout.tsx](src/app/_layout.tsx).
-   - Memigrasikan seluruh 7 layar yang sebelumnya memakai `SafeAreaView` bawaan `react-native` ke `SafeAreaView` dari `react-native-safe-area-context` dengan `edges` eksplisit (`HistoryScreen`, `PredictionScreen`, `ParkingScreen`, `ProfileScreen`, `SettingsScreen`, `LoginScreen`, `RegisterScreen`).
+   - Memigrasikan seluruh layar utama, [src/components/OfflineBanner.tsx](src/components/OfflineBanner.tsx), serta `src/screens/auth/` (`ForgotPasswordScreen`, `LoginScreen`, `RegisterScreen`) ke `SafeAreaView` dari `react-native-safe-area-context` dengan `edges` eksplisit (`HistoryScreen`, `PredictionScreen`, `ParkingScreen`, `ProfileScreen`, `SettingsScreen`, `LoginScreen`, `RegisterScreen`).
    - Memperbarui [src/components/EmptyState.tsx](src/components/EmptyState.tsx) agar mendukung Light & Dark Mode penuh.
    - Melengkapi 4 UI state (`loading`, `empty`, `success`, `error`) pada [src/screens/HomeScreen.tsx](src/screens/HomeScreen.tsx) dan [src/screens/ParkingScreen.tsx](src/screens/ParkingScreen.tsx).
 
@@ -20,6 +20,7 @@ Dokumen ini merupakan panduan rilis dan pengujian QA manual untuk membawa **Park
      - `UNEXPECTED_STATE` — kesalahan tak terduga di luar alur normal
    - Menghubungkan klasifikasi error & sanitasi pesan ramah pengguna ke [src/services/apiClient.ts](src/services/apiClient.ts), [src/services/parkingApi.ts](src/services/parkingApi.ts), dan [src/hooks/useFetch.ts](src/hooks/useFetch.ts).
    - Memperbarui [src/components/ErrorBoundary.tsx](src/components/ErrorBoundary.tsx) agar adaptif Dark Mode, memakai logger aman, dan hanya menampilkan detail debug saat `ENV.DEBUG_MODE && __DEV__`.
+   - Menambahkan kartu **Kesiapan Rilis & Demo Error (Sprint 12)** pada [src/screens/SettingsScreen.tsx](src/screens/SettingsScreen.tsx) untuk menampilkan identitas rilis/konfigurasi aktif serta simulasi 4 skenario error (`Timeout`, `API 503`, `JSON Rusak`, `Tak Terduga`) lengkap dengan tombol **Pulihkan (Retry)**.
 
 3. **Pemisahan Environment (Development vs Production)**
    - Menambahkan `.env.example`, `.env.development`, dan `.env.production`.

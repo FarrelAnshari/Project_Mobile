@@ -1,9 +1,9 @@
 /**
  * AUTO-GENERATED oleh scripts/generate-vo.py — jangan edit manual kecuali perlu fine-tuning.
- * Voice: id-ID-ArdiNeural (FFmpeg Studio Mastered)
+ * Voice: id-ID-ArdiNeural (Per-Segment Male Indonesian + FFmpeg Studio Mastered)
  */
 
-export const FPS = 30;
+export const FPS = 60;
 export const VIDEO_WIDTH = 1080;
 export const VIDEO_HEIGHT = 1920;
 
@@ -20,6 +20,7 @@ export interface SceneTiming {
   audioDurationFrames: number;
   startFrame: number;
   durationInFrames: number;
+  beatFrames: number[];
   subtitles: SubtitleCue[];
 }
 
@@ -29,183 +30,195 @@ export const SCENE_TIMINGS: SceneTiming[] = [
   {
     "id": "scene1",
     "audioFile": "audio/scene1.mp3",
-    "audioDelayFrames": 8,
-    "audioDurationFrames": 219,
+    "audioDelayFrames": 16,
+    "audioDurationFrames": 472,
     "startFrame": 0,
-    "durationInFrames": 246,
+    "durationInFrames": 526,
+    "beatFrames": [
+      16,
+      322
+    ],
     "subtitles": [
       {
-        "text": "Kelas mulai lima menit lagi.",
-        "startFrame": 8,
-        "endFrame": 68
+        "text": "Jujur deh, pernah hampir telat kelas",
+        "startFrame": 16,
+        "endFrame": 182
       },
       {
-        "text": "Waktu Anda habis",
-        "startFrame": 68,
-        "endFrame": 93
+        "text": "cuma gara-gara cari parkir?",
+        "startFrame": 182,
+        "endFrame": 308
       },
       {
-        "text": "cuma buat cari parkir?",
-        "startFrame": 93,
-        "endFrame": 122
-      },
-      {
-        "text": "Masalah itu harus selesai hari ini.",
-        "startFrame": 122,
-        "endFrame": 227
+        "text": "87% mahasiswa pasti pernah ngalamin ini!",
+        "startFrame": 322,
+        "endFrame": 488
       }
     ]
   },
   {
     "id": "scene2",
     "audioFile": "audio/scene2.mp3",
-    "audioDelayFrames": 8,
-    "audioDurationFrames": 461,
-    "startFrame": 246,
-    "durationInFrames": 488,
+    "audioDelayFrames": 16,
+    "audioDurationFrames": 706,
+    "startFrame": 526,
+    "durationInFrames": 760,
+    "beatFrames": [
+      16,
+      124,
+      250,
+      406
+    ],
     "subtitles": [
       {
-        "text": "Setiap hari, pola yang sama terulang.",
-        "startFrame": 8,
-        "endFrame": 96
+        "text": "Datang ke Parkiran 1... PENUH!",
+        "startFrame": 16,
+        "endFrame": 114
       },
       {
-        "text": "Parkiran utama penuh.",
-        "startFrame": 96,
-        "endFrame": 136
+        "text": "Geser ke belakang... ANTRE PANJANG!",
+        "startFrame": 124,
+        "endFrame": 238
       },
       {
-        "text": "Pindah ke belakang, hasilnya sama.",
-        "startFrame": 136,
-        "endFrame": 194
+        "text": "15 menit terbuang cuma buat menebak!",
+        "startFrame": 250,
+        "endFrame": 388
       },
       {
-        "text": "Tanpa info slot yang pasti,",
-        "startFrame": 194,
-        "endFrame": 232
+        "text": "Gimana kalau bisa tahu slot kosong...",
+        "startFrame": 406,
+        "endFrame": 578
       },
       {
-        "text": "Anda cuma menebak & antre di gerbang,",
-        "startFrame": 232,
-        "endFrame": 277
-      },
-      {
-        "text": "membuang waktu sebelum kelas dimulai.",
-        "startFrame": 277,
-        "endFrame": 469
+        "text": "SEBELUM sampai gerbang kampus?",
+        "startFrame": 578,
+        "endFrame": 722
       }
     ]
   },
   {
     "id": "scene3",
     "audioFile": "audio/scene3.mp3",
-    "audioDelayFrames": 8,
-    "audioDurationFrames": 357,
-    "startFrame": 734,
-    "durationInFrames": 384,
+    "audioDelayFrames": 16,
+    "audioDurationFrames": 544,
+    "startFrame": 1286,
+    "durationInFrames": 598,
+    "beatFrames": [
+      16,
+      248
+    ],
     "subtitles": [
       {
-        "text": "Hentikan kebiasaan menebak.",
-        "startFrame": 8,
-        "endFrame": 86
+        "text": "Ini dia jawabannya! Kenalkan, PARKIN!",
+        "startFrame": 16,
+        "endFrame": 232
       },
       {
-        "text": "Kenalkan, PARKIN!",
-        "startFrame": 86,
-        "endFrame": 124
+        "text": "Smart campus parking di ponselmu:",
+        "startFrame": 248,
+        "endFrame": 384
       },
       {
-        "text": "Smart campus parking di ponsel Anda,",
-        "startFrame": 124,
-        "endFrame": 194
-      },
-      {
-        "text": "beri kepastian slot sebelum tiba di gerbang.",
-        "startFrame": 194,
-        "endFrame": 365
+        "text": "15 menit muter → 2 menit langsung parkir!",
+        "startFrame": 384,
+        "endFrame": 560
       }
     ]
   },
   {
     "id": "scene4",
     "audioFile": "audio/scene4.mp3",
-    "audioDelayFrames": 8,
-    "audioDurationFrames": 869,
-    "startFrame": 1118,
-    "durationInFrames": 896,
+    "audioDelayFrames": 16,
+    "audioDurationFrames": 1492,
+    "startFrame": 1884,
+    "durationInFrames": 1546,
+    "beatFrames": [
+      16,
+      326,
+      558,
+      734,
+      958,
+      1274
+    ],
     "subtitles": [
       {
-        "text": "1. Pantau 5 area parkir sekaligus.",
-        "startFrame": 8,
-        "endFrame": 123
+        "text": "1. Cek 5 area parkir secara real-time.",
+        "startFrame": 16,
+        "endFrame": 316
       },
       {
         "text": "Rekomendasi otomatis: PARKIRAN 2 lega!",
-        "startFrame": 123,
-        "endFrame": 235
+        "startFrame": 326,
+        "endFrame": 542
       },
       {
-        "text": "2. Peta Kampus GPS & geofencing.",
-        "startFrame": 235,
-        "endFrame": 315
+        "text": "2. Peta Kampus GPS & Geofencing.",
+        "startFrame": 558,
+        "endFrame": 722
       },
       {
-        "text": "Deteksi posisi & area terdekatmu.",
-        "startFrame": 315,
-        "endFrame": 387
+        "text": "Ikuti rute terdekat, cuma 85m darimu!",
+        "startFrame": 734,
+        "endFrame": 942
       },
       {
-        "text": "3. Prediksi kepadatan per jam",
-        "startFrame": 387,
-        "endFrame": 442
+        "text": "3. Grafik prediksi kepadatan per jam,",
+        "startFrame": 958,
+        "endFrame": 1116
       },
       {
-        "text": "pilih waktu berangkat terbaik.",
-        "startFrame": 442,
-        "endFrame": 493
+        "text": "pilih waktu berangkat paling aman.",
+        "startFrame": 1116,
+        "endFrame": 1260
       },
       {
-        "text": "Scan QR tiket langsung dari aplikasi.",
-        "startFrame": 493,
-        "endFrame": 548
+        "text": "4. Scan QR tiket langsung di gerbang...",
+        "startFrame": 1274,
+        "endFrame": 1402
       },
       {
-        "text": "Cepat. Akurat. Selesai.",
-        "startFrame": 548,
-        "endFrame": 877
+        "text": "Check-In Berhasil! Tanpa antre!",
+        "startFrame": 1402,
+        "endFrame": 1508
       }
     ]
   },
   {
     "id": "scene5",
     "audioFile": "audio/scene5.mp3",
-    "audioDelayFrames": 8,
-    "audioDurationFrames": 332,
-    "startFrame": 2014,
-    "durationInFrames": 359,
+    "audioDelayFrames": 16,
+    "audioDurationFrames": 584,
+    "startFrame": 3430,
+    "durationInFrames": 638,
+    "beatFrames": [
+      16,
+      170,
+      374
+    ],
     "subtitles": [
       {
-        "text": "Tidak ada lagi drama terlambat.",
-        "startFrame": 8,
-        "endFrame": 86
+        "text": "Nggak ada lagi drama telat kuliah!",
+        "startFrame": 16,
+        "endFrame": 158
       },
       {
-        "text": "Lebih cepat. Lebih pasti. Tanpa ribet.",
-        "startFrame": 86,
-        "endFrame": 159
+        "text": "Lebih cepat. Lebih pasti. Anti ribet.",
+        "startFrame": 170,
+        "endFrame": 360
       },
       {
-        "text": "Gunakan PARKIN sekarang!",
-        "startFrame": 159,
-        "endFrame": 192
+        "text": "Yuk, cobain PARKIN sekarang!",
+        "startFrame": 374,
+        "endFrame": 476
       },
       {
-        "text": "Mulai hari kuliah dengan kendali penuh.",
-        "startFrame": 192,
-        "endFrame": 340
+        "text": "Mulai hari kuliahmu tanpa stres!",
+        "startFrame": 476,
+        "endFrame": 600
       }
     ]
   }
 ];
 
-export const TOTAL_DURATION_FRAMES = 2373;
+export const TOTAL_DURATION_FRAMES = 4068;

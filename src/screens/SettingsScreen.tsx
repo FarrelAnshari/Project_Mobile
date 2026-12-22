@@ -7,6 +7,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -52,6 +53,12 @@ import {
 } from '../context/UserPreferencesContext';
 import { parkingAreas } from '../data/parkingData';
 import { useThemeColors } from '../hooks/useThemeColors';
+import { ENV } from '../config/env';
+import {
+  classifyError,
+  InvalidResponseError,
+  NormalizedAppError,
+} from '../utils/errorHandler';
 import { useResponsive } from '../utils/responsive';
 
 function formatClockTime(timestamp: number | null): string {
@@ -121,6 +128,54 @@ export default function SettingsScreen() {
   const [nameInput, setNameInput] = useState(displayName);
   const [nameError, setNameError] = useState('');
   const [isSavingName, setIsSavingName] = useState(false);
+  const [demoError, setDemoError] = useState<NormalizedAppError | null>(null);
+
+  const appName = Constants.expoConfig?.name ?? 'Parkin';
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appId =
+    Constants.expoConfig?.android?.package ??
+    Constants.expoConfig?.ios?.bundleIdentifier ??
+    'com.parkin.smartparking';
+
+  function triggerErrorDemo(
+    scenario: 'timeout' | 'api' | 'invalid' | 'unexpected'
+  ) {
+    let simulated: unknown;
+    switch (scenario) {
+      case 'timeout':
+        simulated = {
+          name: 'AbortError',
+          code: 'TIMEOUT',
+          message: 'Request timeout',
+        };
+        break;
+      case 'api':
+        simulated = {
+          code: 'HTTP_ERROR',
+          status: 503,
+          message: 'Service Unavailable',
+        };
+        break;
+      case 'invalid':
+        simulated = new InvalidResponseError(
+          'Struktur response parkir tidak sesuai format.'
+        );
+        break;
+      case 'unexpected':
+        simulated = new Error(
+          'TypeError: Cannot read properties of undefined (reading slot)'
+        );
+        break;
+    }
+    setDemoError(classifyError(simulated));
+  }
+
+  function handleRecoverDemo() {
+    setDemoError(null);
+    toast.success('Aplikasi pulih kembali ke kondisi normal.', {
+      title: 'Recovery Berhasil',
+    });
+  }
 
   useEffect(() => {
     setNameInput(displayName);
@@ -879,6 +934,240 @@ export default function SettingsScreen() {
                   </View>
                 )}
               </GlowCard>
+
+              {/* 4. KESIAPAN RILIS & DEMO ERROR HANDLING (SPRINT 12) */}
+              <GlowCard
+                glowColor={colors.available}
+                glowIntensity={0.14}
+                glowRadius={22}
+                innerStyle={[styles.cardInner, { backgroundColor: colors.surface }]}
+              >
+                <View style={styles.cardHeaderRow}>
+                  <View style={[styles.cardTitleGroup, { flex: 1 }]}>
+                    <ClayIconBadge icon="rocket-outline" tone="mint" size={34} iconSize={18} />
+                    <Text
+                      style={[styles.cardTitle, { color: colors.textPrimary, flexShrink: 1 }]}
+                    >
+                      Kesiapan Rilis & Demo Error (Sprint 12)
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statusChip,
+                      {
+                        backgroundColor: ENV.IS_PRODUCTION
+                          ? colors.availableBg
+                          : colors.primary + '18',
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.dot,
+                        {
+                          backgroundColor: ENV.IS_PRODUCTION
+                            ? colors.available
+                            : colors.primary,
+                        },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.statusChipText,
+                        {
+                          color: ENV.IS_PRODUCTION
+                            ? colors.available
+                            : colors.primary,
+                        },
+                      ]}
+                    >
+                      {ENV.IS_PRODUCTION ? 'PRODUCTION' : 'DEVELOPMENT'}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text
+                  style={[styles.fieldLabel, { color: colors.textSecondary }]}
+                >
+                  Identitas & Konfigurasi Rilis
+                </Text>
+                <View
+                  style={[
+                    styles.releaseInfoGrid,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.releaseInfoRow}>
+                    <Text style={[styles.releaseInfoKey, { color: colors.textSecondary }]}>
+                      Aplikasi
+                    </Text>
+                    <Text style={[styles.releaseInfoVal, { color: colors.textPrimary }]}>
+                      {appName} v{appVersion}
+                    </Text>
+                  </View>
+                  <View style={[styles.releaseDivider, { backgroundColor: colors.border }]} />
+                  <View style={styles.releaseInfoRow}>
+                    <Text style={[styles.releaseInfoKey, { color: colors.textSecondary }]}>
+                      Application ID
+                    </Text>
+                    <Text
+                      style={[styles.releaseInfoVal, { color: colors.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {appId}
+                    </Text>
+                  </View>
+                  <View style={[styles.releaseDivider, { backgroundColor: colors.border }]} />
+                  <View style={styles.releaseInfoRow}>
+                    <Text style={[styles.releaseInfoKey, { color: colors.textSecondary }]}>
+                      Debug Mode
+                    </Text>
+                    <Text
+                      style={[
+                        styles.releaseInfoVal,
+                        {
+                          color: ENV.DEBUG_MODE ? colors.warning : colors.available,
+                        },
+                      ]}
+                    >
+                      {ENV.DEBUG_MODE ? 'AKTIF' : 'NONAKTIF'}
+                    </Text>
+                  </View>
+                  <View style={[styles.releaseDivider, { backgroundColor: colors.border }]} />
+                  <View style={styles.releaseInfoRow}>
+                    <Text style={[styles.releaseInfoKey, { color: colors.textSecondary }]}>
+                      API Endpoint
+                    </Text>
+                    <Text
+                      style={[styles.releaseInfoVal, { color: colors.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {ENV.API_BASE_URL}
+                    </Text>
+                  </View>
+                  <View style={[styles.releaseDivider, { backgroundColor: colors.border }]} />
+                  <View style={styles.releaseInfoRow}>
+                    <Text style={[styles.releaseInfoKey, { color: colors.textSecondary }]}>
+                      Izin Aktif
+                    </Text>
+                    <Text style={[styles.releaseInfoVal, { color: colors.textPrimary }]}>
+                      Kamera · Lokasi · Notifikasi
+                    </Text>
+                  </View>
+                </View>
+
+                <Text
+                  style={[
+                    styles.fieldLabel,
+                    { color: colors.textSecondary, marginTop: Spacing.md },
+                  ]}
+                >
+                  Simulasi Error Handling & Recovery
+                </Text>
+                <View style={styles.demoBtnGrid}>
+                  {(
+                    [
+                      { key: 'timeout', label: 'Timeout', icon: 'wifi-outline' },
+                      { key: 'api', label: 'API 503', icon: 'server-outline' },
+                      { key: 'invalid', label: 'JSON Rusak', icon: 'code-slash-outline' },
+                      { key: 'unexpected', label: 'Tak Terduga', icon: 'alert-circle-outline' },
+                    ] as const
+                  ).map((item) => (
+                    <AnimatedPressable
+                      key={item.key}
+                      onPress={() => triggerErrorDemo(item.key)}
+                      style={[
+                        styles.demoBtn,
+                        {
+                          backgroundColor: colors.background,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                      pressScale={0.95}
+                      haptic
+                      accessibilityRole="button"
+                      accessibilityLabel={`Simulasi error ${item.label}`}
+                    >
+                      <Ionicons
+                        name={item.icon}
+                        size={15}
+                        color={colors.primary}
+                      />
+                      <Text
+                        style={[
+                          styles.demoBtnText,
+                          { color: colors.textPrimary },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </AnimatedPressable>
+                  ))}
+                </View>
+
+                {demoError && (
+                  <View
+                    style={[
+                      styles.demoErrorCard,
+                      {
+                        backgroundColor: colors.dangerBg,
+                        borderColor: colors.danger + '40',
+                      },
+                    ]}
+                    accessibilityRole="alert"
+                  >
+                    <View style={styles.demoErrorHeader}>
+                      <Ionicons
+                        name="shield-outline"
+                        size={18}
+                        color={colors.danger}
+                      />
+                      <View
+                        style={[
+                          styles.demoErrorBadge,
+                          { backgroundColor: colors.danger + '20' },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.demoErrorBadgeText,
+                            { color: colors.danger },
+                          ]}
+                        >
+                          {demoError.category}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text
+                      style={[styles.demoErrorTitle, { color: colors.textPrimary }]}
+                    >
+                      {demoError.title}
+                    </Text>
+                    <Text
+                      style={[styles.demoErrorMsg, { color: colors.textSecondary }]}
+                    >
+                      {demoError.userMessage}
+                    </Text>
+                    <AnimatedPressable
+                      onPress={handleRecoverDemo}
+                      style={[
+                        styles.recoverBtn,
+                        { backgroundColor: colors.available },
+                      ]}
+                      pressScale={0.96}
+                      haptic
+                      accessibilityRole="button"
+                      accessibilityLabel="Pulihkan dari simulasi error"
+                    >
+                      <Ionicons name="refresh" size={16} color="#FFFFFF" />
+                      <Text style={styles.recoverBtnText}>Pulihkan (Retry)</Text>
+                    </AnimatedPressable>
+                  </View>
+                )}
+              </GlowCard>
             </StaggerList>
 
             <View style={styles.bottomSpacer} />
@@ -1252,6 +1541,97 @@ const styles = StyleSheet.create({
   },
   logNote: {
     fontSize: FontSize.xs,
+  },
+  releaseInfoGrid: {
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs,
+  },
+  releaseInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingVertical: 8,
+  },
+  releaseDivider: {
+    height: 1,
+    opacity: 0.7,
+  },
+  releaseInfoKey: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.semibold,
+  },
+  releaseInfoVal: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  demoBtnGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+  },
+  demoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 9,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  demoBtnText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.semibold,
+  },
+  demoErrorCard: {
+    marginTop: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1.5,
+    padding: Spacing.md,
+    gap: 6,
+  },
+  demoErrorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginBottom: 2,
+  },
+  demoErrorBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+  },
+  demoErrorBadgeText: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.4,
+  },
+  demoErrorTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+  },
+  demoErrorMsg: {
+    fontSize: FontSize.xs,
+    lineHeight: 18,
+  },
+  recoverBtn: {
+    marginTop: Spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.md,
+    borderRadius: ClayRadius.button,
+  },
+  recoverBtnText: {
+    color: '#FFFFFF',
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
   },
   bottomSpacer: {
     height: Spacing.xl,
