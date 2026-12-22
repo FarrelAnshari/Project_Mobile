@@ -2,42 +2,66 @@ import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { BRAND, FONT_FAMILY } from '../theme';
 
-export type PhoneScreenMode = 'dashboard' | 'map' | 'prediction_qr';
+export type PhoneScreenMode = 'map' | 'home_light' | 'notifications' | 'home_dark';
 
 interface PhoneMockupProps {
   mode: PhoneScreenMode;
   modeLocalFrame: number;
-  modeDurationFrames: number;
+  /** True saat switch Light -> Dark sedang di-tap & berubah ke gelap */
+  isDarkUi?: boolean;
+  /** Frame relatif munculnya tap ripple (bila ada) */
+  tapAtLocalFrame?: number;
+  tapPos?: { x: number; y: number };
 }
 
-const PARKING_AREAS = [
-  { id: '1', name: 'PARKIRAN 1', avail: 28, occ: 72, status: 'BUSY', color: BRAND.peach, bg: BRAND.peachBg, x: 24, y: 24 },
-  { id: '2', name: 'PARKIRAN 2', avail: 45, occ: 44, status: 'AVAILABLE', color: BRAND.mint, bg: BRAND.mintBg, x: 22, y: 50 },
-  { id: '3', name: 'PARKIRAN 3', avail: 2, occ: 98, status: 'NEAR FULL', color: BRAND.coral, bg: BRAND.coralBg, x: 52, y: 76 },
-  { id: '4', name: 'PARKIRAN 4', avail: 62, occ: 48, status: 'AVAILABLE', color: BRAND.mint, bg: BRAND.mintBg, x: 74, y: 26 },
-  { id: '5', name: 'PARKIRAN 5', avail: 14, occ: 80, status: 'BUSY', color: BRAND.peach, bg: BRAND.peachBg, x: 80, y: 50 },
+const UMM_AREAS = [
+  { id: '1', name: 'PARKIRAN 1', avail: 28, occ: 72, color: BRAND.peach, x: 24, y: 24 },
+  { id: '2', name: 'PARKIRAN 2', avail: 45, occ: 44, color: BRAND.mint, x: 22, y: 49 },
+  { id: '3', name: 'PARKIRAN 3', avail: 2, occ: 98, color: BRAND.coral, x: 48, y: 74 },
+  { id: '4', name: 'PARKIRAN 4', avail: 62, occ: 48, color: BRAND.mint, x: 74, y: 26 },
+  { id: '5', name: 'PARKIRAN 5', avail: 14, occ: 80, color: BRAND.peach, x: 80, y: 49 },
 ];
 
-const PREDICTION_BARS = [
-  { time: '07', val: 42 },
-  { time: '09', val: 86 },
-  { time: '11', val: 94 },
-  { time: '13', val: 68 },
-  { time: '15', val: 54 },
-  { time: '17', val: 38 },
+const NOTIF_ITEMS = [
+  {
+    title: 'Slot Parkir Tersedia',
+    body: 'PARKIRAN 2 (Utama UMM III) kini memiliki 45 slot kosong.',
+    tag: 'Parkir',
+    color: BRAND.mint,
+    bg: BRAND.mintBg,
+    time: 'Baru saja',
+  },
+  {
+    title: 'Info Peta Kampus',
+    body: 'Area terdekat dari posisi Anda di Jl. Karyawiguna terdeteksi.',
+    tag: 'Peta GPS',
+    color: BRAND.sky,
+    bg: BRAND.skyBg,
+    time: '4 mnt lalu',
+  },
+  {
+    title: 'Prediksi Jam Padat',
+    body: 'Area parkir diprediksi ramai pukul 09.00 WIB. Berangkat lebih awal.',
+    tag: 'Prediksi',
+    color: BRAND.peach,
+    bg: BRAND.peachBg,
+    time: '12 mnt lalu',
+  },
 ];
 
 /**
- * Mockup Smartphone vektor beresolusi tajam yang memperagakan
- * 3 fitur asli Parkin secara akurat sesuai codebase:
- *  1. Dashboard 5 Area (PARKIRAN 1–5) + Rekomendasi PARKIRAN 2
- *  2. Peta Kampus GPS & Geofencing
- *  3. Prediksi Kepadatan per jam + Scan QR Tiket Parkir
+ * Mockup Smartphone PARKIN 100% akurat sesuai codebase terbaru:
+ * - Peta Parkir Interaktif (UMM Kampus III & Jl. Karyawiguna)
+ * - HomeScreen terbaru: HANYA 2 ikon header (Notifikasi & QR), TANPA badge Real-Time,
+ *   TANPA floating button ungu Pindai Tiket, ada chip Favorit: PARKIRAN 2 + Switch Dark/Light di sampingnya
+ * - Pusat Notifikasi PARKIN
  */
 export const PhoneMockup: React.FC<PhoneMockupProps> = ({
   mode,
   modeLocalFrame,
-  modeDurationFrames,
+  isDarkUi = false,
+  tapAtLocalFrame = -100,
+  tapPos = { x: 260, y: 360 },
 }) => {
   const { fps } = useVideoConfig();
   const frame = useCurrentFrame();
@@ -45,272 +69,149 @@ export const PhoneMockup: React.FC<PhoneMockupProps> = ({
   const enter = spring({
     frame: modeLocalFrame,
     fps,
-    config: { damping: 14, stiffness: 180 },
+    config: { damping: 14, stiffness: 190 },
   });
 
-  // Ripple sentuhan jari simulasi di tengah transisi fitur
-  const tapProgress = interpolate(modeLocalFrame, [28, 52], [0, 1], {
+  const tapElapsed = modeLocalFrame - tapAtLocalFrame;
+  const showTap = tapElapsed >= -8 && tapElapsed <= 26;
+  const tapProgress = interpolate(tapElapsed, [0, 22], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const showTap = modeLocalFrame >= 24 && modeLocalFrame <= 56;
-  const tapPos =
-    mode === 'dashboard'
-      ? { x: 260, y: 315 }
-      : mode === 'map'
-        ? { x: 138, y: 350 }
-        : { x: 260, y: 420 };
 
-  // Untuk mode ke-3: separuh awal tampilkan Prediksi, separuh akhir tampilkan Scan QR
-  const halfPoint = Math.floor(modeDurationFrames * 0.52);
-  const showScanner = mode === 'prediction_qr' && modeLocalFrame >= halfPoint;
-  const scannerLocalFrame = Math.max(0, modeLocalFrame - halfPoint);
+  // Palet dinamis untuk Light / Dark mode pada mockup HomeScreen
+  const bg = isDarkUi ? '#131426' : BRAND.canvas;
+  const surface = isDarkUi ? '#1D1F38' : BRAND.white;
+  const textMain = isDarkUi ? '#F8FAFC' : BRAND.navy;
+  const textSub = isDarkUi ? '#A8B1CE' : BRAND.muted;
+  const headerBg = isDarkUi
+    ? '#24224A'
+    : `linear-gradient(135deg, ${BRAND.primary} 0%, ${BRAND.primaryLight} 100%)`;
 
   return (
     <div
       style={{
-        width: 520,
-        height: 920,
-        borderRadius: 68,
+        width: 500,
+        height: 890,
+        borderRadius: 64,
         background: BRAND.navy,
-        padding: 18,
-        boxShadow: '0 40px 80px rgba(26, 32, 66, 0.32)',
+        padding: 16,
+        boxShadow: '0 32px 64px rgba(26, 32, 66, 0.28)',
         position: 'relative',
         fontFamily: FONT_FAMILY,
       }}
     >
-      {/* Tombol samping */}
       <div
         style={{
           position: 'absolute',
           right: -6,
-          top: 210,
+          top: 205,
           width: 6,
-          height: 92,
+          height: 86,
           borderRadius: 4,
           background: '#2E365F',
         }}
       />
 
-      {/* Layar dalam */}
       <div
         style={{
           width: '100%',
           height: '100%',
-          borderRadius: 52,
-          background: BRAND.canvas,
+          borderRadius: 50,
+          background: mode === 'home_light' || mode === 'home_dark' ? bg : BRAND.canvas,
           overflow: 'hidden',
           position: 'relative',
           display: 'flex',
           flexDirection: 'column',
+          transition: 'background 0.25s ease',
         }}
       >
-        {/* Dynamic Island / Notch */}
+        {/* Dynamic Island */}
         <div
           style={{
             position: 'absolute',
             top: 14,
             left: '50%',
             transform: 'translateX(-50%)',
-            width: 140,
-            height: 30,
+            width: 132,
+            height: 28,
             borderRadius: 99,
             background: BRAND.navy,
             zIndex: 20,
           }}
         />
 
-        {/* Konten sesuai mode */}
         <div
           style={{
             flex: 1,
             display: 'flex',
             flexDirection: 'column',
-            transform: `translateY(${interpolate(enter, [0, 1], [24, 0])}px)`,
-            opacity: interpolate(enter, [0, 1], [0.4, 1]),
+            transform: `translateY(${interpolate(enter, [0, 1], [16, 0])}px)`,
+            opacity: interpolate(enter, [0, 1], [0.55, 1]),
           }}
         >
-          {mode === 'dashboard' && (
-            <>
-              {/* Header Ungu Clay Parkin */}
-              <div
-                style={{
-                  background: `linear-gradient(135deg, ${BRAND.primary} 0%, ${BRAND.primaryLight} 100%)`,
-                  padding: '62px 26px 26px',
-                  borderBottomLeftRadius: 34,
-                  borderBottomRightRadius: 34,
-                  color: BRAND.white,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 12,
-                        background: 'rgba(255,255,255,0.24)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 900,
-                        fontSize: 22,
-                      }}
-                    >
-                      P
-                    </div>
-                    <span style={{ fontWeight: 900, fontSize: 22, letterSpacing: 2 }}>PARKIN</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <div style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(255,255,255,0.2)' }} />
-                    <div style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(255,255,255,0.28)' }} />
-                  </div>
-                </div>
-                <div style={{ fontSize: 16, opacity: 0.85, marginTop: 18 }}>Selamat Pagi,</div>
-                <div style={{ fontSize: 28, fontWeight: 900, marginTop: 2 }}>Siap Parkir Cepat!</div>
-              </div>
-
-              {/* Body */}
-              <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                {/* Kartu Rekomendasi Terbaik */}
-                <div
-                  style={{
-                    background: BRAND.white,
-                    borderRadius: 24,
-                    padding: 20,
-                    boxShadow: '0 10px 24px rgba(108,92,231,0.12)',
-                    border: `2.5px solid ${BRAND.mint}`,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'inline-block',
-                      background: BRAND.mintBg,
-                      color: BRAND.mint,
-                      fontWeight: 800,
-                      fontSize: 13,
-                      padding: '5px 12px',
-                      borderRadius: 99,
-                    }}
-                  >
-                    ★ Rekomendasi Terbaik
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-                    <div>
-                      <div style={{ fontSize: 24, fontWeight: 900, color: BRAND.navy }}>PARKIRAN 2</div>
-                      <div style={{ fontSize: 15, color: BRAND.muted, marginTop: 2 }}>45 slot tersedia • 44% terisi</div>
-                    </div>
-                    <div
-                      style={{
-                        width: 68,
-                        height: 68,
-                        borderRadius: '50%',
-                        border: `7px solid ${BRAND.mint}`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 900,
-                        fontSize: 19,
-                        color: BRAND.mint,
-                      }}
-                    >
-                      44%
-                    </div>
-                  </div>
-                </div>
-
-                {/* Daftar 5 Area Parkiran */}
-                <div style={{ fontSize: 16, fontWeight: 800, color: BRAND.navy, marginTop: 4 }}>
-                  Status 5 Area Kampus
-                </div>
-                {PARKING_AREAS.map((area, idx) => {
-                  const rowEnter = spring({
-                    frame: Math.max(0, modeLocalFrame - idx * 5),
-                    fps,
-                    config: { damping: 14, stiffness: 200 },
-                  });
-                  return (
-                    <div
-                      key={area.id}
-                      style={{
-                        background: BRAND.white,
-                        borderRadius: 18,
-                        padding: '12px 16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        boxShadow: '0 6px 14px rgba(26,32,66,0.06)',
-                        transform: `translateX(${interpolate(rowEnter, [0, 1], [30, 0])}px)`,
-                        opacity: rowEnter,
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: 16, fontWeight: 800, color: BRAND.navy }}>{area.name}</div>
-                        <div style={{ fontSize: 13, color: BRAND.muted }}>{area.avail} slot tersisa</div>
-                      </div>
-                      <div
-                        style={{
-                          background: area.bg,
-                          color: area.color,
-                          padding: '6px 12px',
-                          borderRadius: 99,
-                          fontSize: 12,
-                          fontWeight: 800,
-                        }}
-                      >
-                        {area.occ}%
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
+          {/* ─── MODE 1: PETA PARKIR INTERAKTIF (UMM Kampus III & Jl. Karyawiguna) ─── */}
           {mode === 'map' && (
             <>
               <div
                 style={{
                   background: BRAND.primary,
-                  padding: '62px 26px 20px',
+                  padding: '58px 24px 20px',
                   color: BRAND.white,
-                  fontWeight: 900,
-                  fontSize: 24,
                 }}
               >
-                Peta Kampus GPS
+                <div style={{ fontSize: 22, fontWeight: 900 }}>Peta Parkir Kampus</div>
+                <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2 }}>
+                  UMM Kampus III • Jl. Karyawiguna
+                </div>
               </div>
-              <div style={{ flex: 1, position: 'relative', background: '#E6F0EC', overflow: 'hidden' }}>
-                {/* Jalan vektor kampus */}
-                <svg viewBox="0 0 480 640" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
-                  <rect width="480" height="640" fill="#E8F3EC" />
-                  <path d="M0 170 Q240 150 480 210" stroke="#FFFFFF" strokeWidth="26" fill="none" />
-                  <path d="M120 0 L150 640" stroke="#FFFFFF" strokeWidth="22" fill="none" />
-                  <path d="M360 0 L340 640" stroke="#FFFFFF" strokeWidth="20" fill="none" />
-                  <path d="M0 440 L480 410" stroke="#FFFFFF" strokeWidth="24" fill="none" />
-                  {/* Blok gedung */}
-                  <rect x="180" y="210" width="130" height="150" rx="18" fill="#D5D0F7" />
-                  <text x="245" y="292" textAnchor="middle" fill={BRAND.primaryDark} fontSize="16" fontWeight="800">
-                    KAMPUS
+              <div style={{ flex: 1, position: 'relative', background: '#E6F2EB', overflow: 'hidden' }}>
+                <svg viewBox="0 0 468 680" width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
+                  <rect width="468" height="680" fill="#E6F2EB" />
+                  {/* Jalan Raya Tlogomas & Jl. Karyawiguna */}
+                  <path d="M0 540 L468 510" stroke="#FFFFFF" strokeWidth="26" fill="none" />
+                  <path d="M350 0 L372 680" stroke="#FFFFFF" strokeWidth="22" fill="none" />
+                  <path d="M0 190 Q210 165 468 205" stroke="#FFFFFF" strokeWidth="22" fill="none" />
+                  <path d="M108 0 L130 680" stroke="#FFFFFF" strokeWidth="18" fill="none" />
+                  {/* Label Jalan */}
+                  <text x="234" y="534" textAnchor="middle" fill="#64748B" fontSize="11" fontWeight="800">
+                    Jl. Raya Tlogomas
                   </text>
-                  {/* Radius geofencing */}
+                  <text
+                    x="376"
+                    y="380"
+                    textAnchor="middle"
+                    fill="#64748B"
+                    fontSize="11"
+                    fontWeight="800"
+                    transform="rotate(-88 376 380)"
+                  >
+                    Jl. Karyawiguna
+                  </text>
+                  {/* Blok Kampus */}
+                  <rect x="160" y="230" width="150" height="170" rx="18" fill="#DCD6FA" />
+                  <text x="235" y="308" textAnchor="middle" fill={BRAND.primaryDark} fontSize="15" fontWeight="900">
+                    UMM
+                  </text>
+                  <text x="235" y="328" textAnchor="middle" fill={BRAND.primaryDark} fontSize="12" fontWeight="700">
+                    Kampus III
+                  </text>
+                  {/* Geofence radius */}
                   <circle
                     cx="132"
-                    cy="320"
-                    r={68 + Math.sin(frame * 0.16) * 14}
-                    fill="rgba(108, 92, 231, 0.18)"
+                    cy="345"
+                    r={62 + Math.sin(frame * 0.16) * 12}
+                    fill="rgba(108, 92, 231, 0.16)"
                     stroke={BRAND.primary}
-                    strokeWidth="3"
-                    strokeDasharray="8 6"
+                    strokeWidth="2.5"
+                    strokeDasharray="7 5"
                   />
-                  {/* Titik GPS pengguna */}
-                  <circle cx="132" cy="320" r="14" fill={BRAND.primary} stroke="#FFFFFF" strokeWidth="5" />
+                  <circle cx="132" cy="345" r="13" fill={BRAND.primary} stroke="#FFFFFF" strokeWidth="4.5" />
                 </svg>
 
-                {/* Pin Area Parkir */}
-                {PARKING_AREAS.map((area, idx) => {
+                {UMM_AREAS.map((area, idx) => {
                   const pinPop = spring({
-                    frame: Math.max(0, modeLocalFrame - idx * 6),
+                    frame: Math.max(0, modeLocalFrame - idx * 5),
                     fps,
                     config: { damping: 12, stiffness: 200 },
                   });
@@ -325,11 +226,11 @@ export const PhoneMockup: React.FC<PhoneMockupProps> = ({
                         background: area.color,
                         color: BRAND.white,
                         fontWeight: 900,
-                        fontSize: 13,
-                        padding: '8px 12px',
-                        borderRadius: 16,
+                        fontSize: 12,
+                        padding: '7px 11px',
+                        borderRadius: 14,
                         border: '3px solid #FFFFFF',
-                        boxShadow: '0 8px 18px rgba(0,0,0,0.2)',
+                        boxShadow: '0 6px 14px rgba(0,0,0,0.18)',
                         whiteSpace: 'nowrap',
                       }}
                     >
@@ -338,236 +239,394 @@ export const PhoneMockup: React.FC<PhoneMockupProps> = ({
                   );
                 })}
 
-                {/* Info Card Geofencing Bawah */}
                 <div
                   style={{
                     position: 'absolute',
-                    left: 20,
-                    right: 20,
-                    bottom: 24,
+                    left: 18,
+                    right: 18,
+                    bottom: 22,
                     background: BRAND.white,
-                    borderRadius: 24,
-                    padding: 20,
-                    boxShadow: '0 14px 32px rgba(26,32,66,0.18)',
+                    borderRadius: 22,
+                    padding: 18,
+                    boxShadow: '0 12px 26px rgba(26,32,66,0.16)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ width: 14, height: 14, borderRadius: '50%', background: BRAND.mint }} />
-                    <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.mint }}>
-                      Geofence Aktif • Dalam Area Kampus
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ width: 11, height: 11, borderRadius: '50%', background: BRAND.mint }} />
+                    <span style={{ fontSize: 13, fontWeight: 800, color: BRAND.mint }}>
+                      Geofence Aktif • Di Area Kampus
+                    </span>
                   </div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: BRAND.navy, marginTop: 8 }}>
+                  <div style={{ fontSize: 19, fontWeight: 900, color: BRAND.navy, marginTop: 6 }}>
                     Terdekat: PARKIRAN 2
                   </div>
-                  <div style={{ fontSize: 15, color: BRAND.muted, marginTop: 2 }}>
-                    ± 85 meter • 45 slot masih kosong
+                  <div style={{ fontSize: 13, color: BRAND.muted, marginTop: 2 }}>
+                    45 slot tersedia • Dekat Gerbang Utama
                   </div>
                 </div>
               </div>
             </>
           )}
 
-          {mode === 'prediction_qr' && !showScanner && (
+          {/* ─── MODE 2 & 4: HOMESCREEN TERBARU (2 ikon header, Favorit + Dark/Light switch) ─── */}
+          {(mode === 'home_light' || mode === 'home_dark') && (
+            <>
+              <div
+                style={{
+                  background: headerBg,
+                  padding: '58px 22px 20px',
+                  borderBottomLeftRadius: 28,
+                  borderBottomRightRadius: 28,
+                  color: BRAND.white,
+                }}
+              >
+                {/* Header Top: logo kiri + HANYA 2 ikon kanan (Notifikasi & QR) */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <div
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 11,
+                        background: 'rgba(255,255,255,0.24)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 900,
+                        fontSize: 18,
+                      }}
+                    >
+                      P
+                    </div>
+                    <span style={{ fontWeight: 900, fontSize: 19, letterSpacing: 1.8 }}>PARKIN</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {/* Ikon 1: Lonceng Notifikasi */}
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 12,
+                        background: 'rgba(255,255,255,0.2)',
+                        border: '1px solid rgba(255,255,255,0.32)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 16,
+                        position: 'relative',
+                      }}
+                    >
+                      🔔
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 5,
+                          right: 6,
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: '#F43F5E',
+                          border: '1.5px solid #FFFFFF',
+                        }}
+                      />
+                    </div>
+                    {/* Ikon 2: QR Scan */}
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 12,
+                        background: 'rgba(255,255,255,0.28)',
+                        border: '1px solid rgba(255,255,255,0.38)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 15,
+                        fontWeight: 900,
+                      }}
+                    >
+                      ⊞
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sapaan */}
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontSize: 13, opacity: 0.85 }}>Selamat Pagi,</div>
+                  <div style={{ fontSize: 24, fontWeight: 900 }}>Farrel 👋</div>
+                </div>
+
+                {/* Chip preferensi + Switch Dark/Light tepat di sebelah Favorit */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 12 }}>
+                  <div
+                    style={{
+                      background: 'rgba(255,255,255,0.16)',
+                      border: '1px solid rgba(255,255,255,0.25)',
+                      borderRadius: 99,
+                      padding: '5px 11px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    🏍 Motor
+                  </div>
+                  <div
+                    style={{
+                      background: 'rgba(255,255,255,0.20)',
+                      border: '1px solid rgba(255,255,255,0.32)',
+                      borderRadius: 99,
+                      padding: '5px 12px',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    ★ Favorit: PARKIRAN 2
+                  </div>
+                  {/* Toggle Tema Light/Dark */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      background: 'rgba(255,255,255,0.18)',
+                      border: '1.5px solid rgba(255,255,255,0.38)',
+                      borderRadius: 99,
+                      padding: '4px 6px 4px 9px',
+                    }}
+                  >
+                    <span style={{ fontSize: 12 }}>{isDarkUi ? '🌙' : '☀️'}</span>
+                    <div
+                      style={{
+                        width: 34,
+                        height: 19,
+                        borderRadius: 99,
+                        background: isDarkUi ? '#A78BFA' : 'rgba(255,255,255,0.38)',
+                        position: 'relative',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 15,
+                          height: 15,
+                          borderRadius: '50%',
+                          background: '#FFFFFF',
+                          position: 'absolute',
+                          top: 2,
+                          left: isDarkUi ? 17 : 2,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Body Dashboard Ringkas (tanpa floating button Pindai Tiket) */}
+              <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
+                <div
+                  style={{
+                    background: surface,
+                    borderRadius: 20,
+                    padding: 18,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    border: isDarkUi ? '1px solid #303456' : '1px solid #EEECF9',
+                    boxShadow: isDarkUi ? 'none' : '0 8px 18px rgba(108,92,231,0.08)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: '50%',
+                      border: `7px solid ${BRAND.mint}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 900,
+                      fontSize: 17,
+                      color: BRAND.mint,
+                      flexShrink: 0,
+                    }}
+                  >
+                    44%
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 17, fontWeight: 900, color: textMain }}>Status Kampus</div>
+                    <div style={{ fontSize: 13, color: textSub, marginTop: 2 }}>
+                      151 slot tersedia dari 5 area
+                    </div>
+                  </div>
+                </div>
+
+                {/* Grid 3 Metrik */}
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {[
+                    { label: 'Kapasitas', val: '460', c: BRAND.primary },
+                    { label: 'Area Aktif', val: '5', c: BRAND.mint },
+                    { label: 'Favorit', val: 'P2', c: BRAND.peach },
+                  ].map((m) => (
+                    <div
+                      key={m.label}
+                      style={{
+                        flex: 1,
+                        background: surface,
+                        borderRadius: 16,
+                        padding: '12px 8px',
+                        textAlign: 'center',
+                        border: isDarkUi ? '1px solid #303456' : '1px solid #EEECF9',
+                      }}
+                    >
+                      <div style={{ fontSize: 20, fontWeight: 900, color: m.c }}>{m.val}</div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: textSub }}>{m.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Kartu Rekomendasi PARKIRAN 2 */}
+                <div
+                  style={{
+                    background: surface,
+                    borderRadius: 20,
+                    padding: 18,
+                    border: `2px solid ${BRAND.mint}`,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'inline-block',
+                      background: isDarkUi ? 'rgba(16,185,129,0.2)' : BRAND.mintBg,
+                      color: BRAND.mint,
+                      padding: '4px 10px',
+                      borderRadius: 99,
+                      fontSize: 11,
+                      fontWeight: 800,
+                    }}
+                  >
+                    ★ Area Favorit • Rekomendasi
+                  </div>
+                  <div style={{ fontSize: 21, fontWeight: 900, color: textMain, marginTop: 8 }}>
+                    PARKIRAN 2
+                  </div>
+                  <div style={{ fontSize: 13, color: textSub, marginTop: 2 }}>
+                    45 slot tersedia • 44% terisi
+                  </div>
+                  <div
+                    style={{
+                      height: 10,
+                      borderRadius: 99,
+                      background: isDarkUi ? '#2A2D4C' : '#EEECF9',
+                      marginTop: 12,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div style={{ width: '44%', height: '100%', background: BRAND.mint, borderRadius: 99 }} />
+                  </div>
+                </div>
+
+                {/* Mode Badge Indikator */}
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    background: isDarkUi ? '#24224A' : BRAND.primarySoft,
+                    color: isDarkUi ? '#C4B5FD' : BRAND.primaryDark,
+                    borderRadius: 14,
+                    padding: '10px 14px',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    textAlign: 'center',
+                  }}
+                >
+                  {isDarkUi ? '🌙 Mode Gelap Aktif' : '☀️ Mode Terang Aktif'}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ─── MODE 3: NOTIFIKASI PENTING ─── */}
+          {mode === 'notifications' && (
             <>
               <div
                 style={{
                   background: BRAND.primary,
-                  padding: '62px 26px 24px',
-                  borderBottomLeftRadius: 30,
-                  borderBottomRightRadius: 30,
+                  padding: '58px 24px 20px',
+                  borderBottomLeftRadius: 28,
+                  borderBottomRightRadius: 28,
                   color: BRAND.white,
                 }}
               >
-                <div style={{ fontSize: 24, fontWeight: 900 }}>Prediksi Kepadatan</div>
-                <div style={{ fontSize: 15, opacity: 0.85, marginTop: 4 }}>Hari Ini • Estimasi Per Jam</div>
+                <div style={{ fontSize: 22, fontWeight: 900 }}>Notifikasi PARKIN</div>
+                <div style={{ fontSize: 13, opacity: 0.88, marginTop: 2 }}>
+                  Info slot, peta & prediksi jam padat
+                </div>
               </div>
-              <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18, flex: 1 }}>
-                <div
-                  style={{
-                    background: BRAND.white,
-                    borderRadius: 26,
-                    padding: 22,
-                    boxShadow: '0 10px 24px rgba(108,92,231,0.1)',
-                  }}
-                >
-                  <div style={{ fontSize: 17, fontWeight: 800, color: BRAND.navy, marginBottom: 20 }}>
-                    Grafik Okupansi Kampus
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-end',
-                      justifyContent: 'space-between',
-                      height: 280,
-                      gap: 12,
-                    }}
-                  >
-                    {PREDICTION_BARS.map((bar, idx) => {
-                      const barSpring = spring({
-                        frame: Math.max(0, modeLocalFrame - idx * 4),
-                        fps,
-                        config: { damping: 14, stiffness: 150 },
-                      });
-                      const barColor =
-                        bar.val >= 85 ? BRAND.coral : bar.val >= 65 ? BRAND.peach : BRAND.mint;
-                      return (
-                        <div
-                          key={bar.time}
+              <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {NOTIF_ITEMS.map((item, idx) => {
+                  const pop = spring({
+                    frame: Math.max(0, modeLocalFrame - idx * 6),
+                    fps,
+                    config: { damping: 14, stiffness: 200 },
+                  });
+                  return (
+                    <div
+                      key={item.title}
+                      style={{
+                        background: BRAND.white,
+                        borderRadius: 22,
+                        padding: 18,
+                        border: `2px solid ${idx === 0 ? BRAND.primary : '#EEECF9'}`,
+                        boxShadow: '0 8px 18px rgba(26,32,66,0.08)',
+                        transform: `translateY(${interpolate(pop, [0, 1], [24, 0])}px)`,
+                        opacity: pop,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span
                           style={{
-                            flex: 1,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 8,
+                            background: item.bg,
+                            color: item.color,
+                            padding: '4px 10px',
+                            borderRadius: 99,
+                            fontSize: 11,
+                            fontWeight: 800,
                           }}
                         >
-                          <span style={{ fontSize: 13, fontWeight: 800, color: barColor }}>
-                            {bar.val}%
-                          </span>
-                          <div
-                            style={{
-                              width: '100%',
-                              height: `${(bar.val / 100) * 200 * barSpring}px`,
-                              background: barColor,
-                              borderRadius: 12,
-                            }}
-                          />
-                          <span style={{ fontSize: 13, fontWeight: 700, color: BRAND.muted }}>
-                            {bar.time}:00
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div
-                  style={{
-                    background: BRAND.peachBg,
-                    borderRadius: 20,
-                    padding: 18,
-                    border: `2px solid ${BRAND.peach}`,
-                  }}
-                >
-                  <div style={{ fontSize: 16, fontWeight: 900, color: '#C2410C' }}>
-                    Jam Sibuk: 09:00 – 11:00
-                  </div>
-                  <div style={{ fontSize: 14, color: BRAND.navy, marginTop: 4 }}>
-                    Berangkat lebih awal ke PARKIRAN 2 atau 4 agar tetap kebagian slot lega!
-                  </div>
-                </div>
+                          {item.tag}
+                        </span>
+                        <span style={{ fontSize: 11, color: BRAND.subtle, fontWeight: 600 }}>{item.time}</span>
+                      </div>
+                      <div style={{ fontSize: 17, fontWeight: 900, color: BRAND.navy, marginTop: 10 }}>
+                        {item.title}
+                      </div>
+                      <div style={{ fontSize: 13, color: BRAND.muted, marginTop: 4, lineHeight: 1.4 }}>
+                        {item.body}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </>
           )}
-
-          {mode === 'prediction_qr' && showScanner && (
-            <div
-              style={{
-                flex: 1,
-                background: '#111322',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 28,
-                color: BRAND.white,
-                position: 'relative',
-              }}
-            >
-              <div style={{ fontSize: 24, fontWeight: 900, marginBottom: 10 }}>
-                Scan QR Tiket Parkir
-              </div>
-              <div style={{ fontSize: 15, opacity: 0.75, marginBottom: 34 }}>
-                Arahkan kamera ke kode QR gerbang
-              </div>
-              {/* Frame Scanner */}
-              <div
-                style={{
-                  width: 280,
-                  height: 280,
-                  borderRadius: 34,
-                  border: `5px solid ${BRAND.mint}`,
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'rgba(255,255,255,0.06)',
-                  overflow: 'hidden',
-                }}
-              >
-                {/* QR vektor sederhana */}
-                <svg viewBox="0 0 100 100" width="160" height="160">
-                  <rect x="8" y="8" width="28" height="28" rx="4" fill="#FFFFFF" />
-                  <rect x="14" y="14" width="16" height="16" rx="2" fill="#111322" />
-                  <rect x="64" y="8" width="28" height="28" rx="4" fill="#FFFFFF" />
-                  <rect x="70" y="14" width="16" height="16" rx="2" fill="#111322" />
-                  <rect x="8" y="64" width="28" height="28" rx="4" fill="#FFFFFF" />
-                  <rect x="14" y="70" width="16" height="16" rx="2" fill="#111322" />
-                  <rect x="44" y="44" width="14" height="14" rx="2" fill="#FFFFFF" />
-                  <rect x="64" y="52" width="12" height="12" rx="2" fill="#FFFFFF" />
-                  <rect x="52" y="72" width="22" height="14" rx="2" fill="#FFFFFF" />
-                  <rect x="76" y="72" width="14" height="18" rx="2" fill="#FFFFFF" />
-                  <rect x="46" y="16" width="10" height="16" rx="2" fill="#FFFFFF" />
-                </svg>
-                {/* Garis laser scan */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: 16,
-                    right: 16,
-                    height: 6,
-                    borderRadius: 99,
-                    background: BRAND.mint,
-                    boxShadow: `0 0 22px ${BRAND.mint}`,
-                    top: `${16 + ((Math.sin(scannerLocalFrame * 0.18) + 1) / 2) * 240}px`,
-                  }}
-                />
-              </div>
-
-              {/* Badge Check-In Berhasil */}
-              {scannerLocalFrame > 32 && (
-                <div
-                  style={{
-                    marginTop: 36,
-                    background: BRAND.mint,
-                    color: BRAND.white,
-                    padding: '16px 28px',
-                    borderRadius: 99,
-                    fontWeight: 900,
-                    fontSize: 20,
-                    transform: `scale(${spring({
-                      frame: scannerLocalFrame - 32,
-                      fps,
-                      config: { damping: 11, stiffness: 220 },
-                    })})`,
-                    boxShadow: '0 12px 30px rgba(16,185,129,0.45)',
-                  }}
-                >
-                  ✓ Check-In Berhasil!
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* Simulasi sentuhan jari / tap ripple */}
+        {/* Animasi sentuhan jari / tap ripple */}
         {showTap && (
           <div
             style={{
               position: 'absolute',
               left: tapPos.x,
               top: tapPos.y,
-              width: 72,
-              height: 72,
-              marginLeft: -36,
-              marginTop: -36,
+              width: 68,
+              height: 68,
+              marginLeft: -34,
+              marginTop: -34,
               borderRadius: '50%',
-              background: 'rgba(108, 92, 231, 0.25)',
+              background: 'rgba(108, 92, 231, 0.28)',
               border: `4px solid ${BRAND.primary}`,
-              transform: `scale(${interpolate(tapProgress, [0, 1], [0.4, 1.5])})`,
-              opacity: interpolate(tapProgress, [0, 0.7, 1], [0.95, 0.55, 0]),
+              transform: `scale(${interpolate(tapProgress, [0, 1], [0.45, 1.45])})`,
+              opacity: interpolate(tapProgress, [0, 0.65, 1], [0.95, 0.6, 0]),
               pointerEvents: 'none',
-              zIndex: 30,
+              zIndex: 35,
             }}
           />
         )}

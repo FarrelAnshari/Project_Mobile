@@ -1,69 +1,70 @@
-# Naskah Video Iklan — Parkin (Instagram Reels 1080×1920, 9:16, 30fps)
+# Naskah Video Iklan — PARKIN (Instagram Reels 1080×1920, 9:16, 30fps)
 
-**Target durasi total:** 75–90 detik  
-**Gaya narasi:** Lugas, tegas, percaya diri, langsung ke inti (to-the-point)  
-**Voiceover default:** `edge-tts` (`id-ID-ArdiNeural` — pria Indonesia native, pitch `-3Hz` s.d. `-4Hz`) + **FFmpeg Broadcast Studio Mastering** (EQ hangat, de-harsh sibilance, kompresor, loudnorm)  
-**BGM:** Musik ambient lembut otomatis di `public/bgm.mp3` (volume `-20 dB`, fade-in/out) agar tidak terasa hampa atau seperti suara komputer.
+Gaya bahasa lisan santai, akrab, dan ekspresif. Seluruh aset audio (VO + SFX + BGM) di-generate otomatis lewat `npm run generate:audio` ke `promo-video/public/audio/` dan disinkronkan ke `src/timing.ts` & `src/audioCues.ts`.
 
 ---
 
-## Pembagian Scene & Narasi
+## Naskah Voiceover (VO) Per Scene
 
-### Scene 1 — Hook (~0:00 – 0:10)
-**Visual:** Karakter berjaket varsity ungu buru-buru di depan palang parkir bertuliskan **PENUH — 0 SLOT**; notifikasi kelas "MULAI 5 MENIT LAGI!".
+### Scene 1 — Hook (`vo-scene1.mp3`)
+> "Jujur deh... pernah gak sih kamu lagi buru-buru banget mau masuk kelas, eh pas nyampe area kampus... parkiran ternyata udah penuh? Ujung-ujungnya, muter-muter gak jelas... dan malah telat."
 
-**Narasi (VO):**
-> "Kelas mulai lima menit lagi. Tapi waktu Anda habis cuma buat cari parkir? Itu masalah yang harus selesai hari ini."
+- **Aksen visual:** `whoosh` masuk → zoom halus saat *"area kampus"* → karakter `shocked` + papan **PENUH** tepat di *"udah penuh?"* (`pop`) → bahu lesu `slumped` di *"malah telat"*.
 
----
+### Scene 2 — Masalah (`vo-scene2.mp3`)
+> "Nah, masalahnya tuh simpel tapi bikin emosi! Kita gak pernah tau parkiran mana yang masih kosong sebelum datang langsung. Belum lagi harus nebak-nebak lokasi, antre keluar masuk, sampe buang-buang waktu dan bensin cuma buat nyari satu spot kecil."
 
-### Scene 2 — Masalah / Pain Points (~0:10 – 0:28)
-**Visual:** Jam berputar cepat, karakter bingung/stres dikelilingi 3 kartu masalah: **Buang Waktu**, **Tanpa Info Slot**, **Panik & Antre**.
+- **Aksen visual:** 3 kartu masalah muncul satu per satu dengan `pop`, jarum jam berdetak berirama (`tick`), micro screen-shake tipis di puncak stres.
 
-**Narasi (VO):**
-> "Setiap hari, pola yang sama terulang. Parkiran utama penuh. Pindah ke sisi belakang, hasilnya sama. Tanpa informasi slot yang pasti, Anda cuma menebak, antre di gerbang, dan kehilangan waktu berharga sebelum kelas dimulai."
+### Scene 3 — Reveal PARKIN (`vo-scene3.mp3`)
+> "Tenang... sekarang gak perlu drama lagi! Kenalin, Parkin! Aplikasi asisten parkir kampus yang bikin urusan cari tempat parkir jadi jauh lebih cepat, praktis, dan anti ribet."
 
----
+- **Aksen visual:** Jeda dramatis singkat (~0.32s) → `whoosh` → logo & nama **PARKIN** bounce bersih (`chime`), latar jadi lebih cerah, ekspresi karakter berubah dari bingung → lega → senang.
 
-### Scene 3 — Perkenalan Solusi: Parkin (~0:28 – 0:41)
-**Visual:** Transisi ungu cerah **Parkin**, logo **P PARKIN** muncul tegas dengan efek spring bounce; ekspresi karakter berubah dari bingung menjadi lega & percaya diri.
+### Scene 4 — Demo Fitur Asli Terbaru (`vo-scene4.mp3`)
+> "Di dalam Parkin, kamu bisa langsung cek peta parkir interaktif buat lihat titik parkir di sekitar kampus. Gak cuma itu... ada juga penanda favorit seperti Parkiran 2, notifikasi penting, sampai tampilan mode terang dan gelap yang nyaman dipakai!"
 
-**Narasi (VO):**
-> "Sekarang, hentikan kebiasaan menebak. Kenalkan Parkin. Aplikasi smart campus parking yang memberi kepastian slot parkir langsung dari ponsel Anda, bahkan sebelum Anda tiba di gerbang."
+- **Aksen visual:** Mockup HP menampilkan **hanya fitur aktif terbaru** dari codebase PARKIN (tanpa tombol floating ungu Pindai Tiket, tanpa badge Real-Time, dan tanpa toggle tema ganda):
+  1. **Peta Parkir Interaktif** (UMM Kampus III & Jl. Karyawiguna, geofence ring, 5 pin area).
+  2. **HomeScreen Ringkas** (hanya 2 ikon header: Lonceng & QR + chip `Favorit: PARKIRAN 2`).
+  3. **Notifikasi Penting** (info slot, peta & prediksi jam padat).
+  4. **Toggle Mode Terang ↔ Gelap** tepat di sebelah chip `Favorit: PARKIRAN 2` dengan animasi tap ripple (`click`).
 
----
+### Scene 5 — Closing & CTA (`vo-scene5.mp3`)
+> "Gak ada lagi cerita telat masuk kelas cuma gara-gara bingung cari parkir. Yuk, mulai parkir lebih cerdas bareng Parkin! Coba aplikasinya sekarang, dan rasain bedanya."
 
-### Scene 4 — Demo 3 Fitur Utama Asli Parkin (~0:41 – 1:11)
-**Visual:** Mockup smartphone di tengah layar memperagakan 3 fitur asli dari codebase **Parkin** secara berurutan:
-1. **5 Area & Rekomendasi Terbaik** (`PARKIRAN 1–5`, rekomendasi hijau **PARKIRAN 2 — 45 slot tersedia**).
-2. **Peta Kampus GPS & Geofencing** (lokasi pengguna aktif + jarak terdekat).
-3. **Prediksi Kepadatan & Scan QR Tiket** (grafik jam sibuk `Hari Ini` / `Besok` + pemindai QR **Check-In Berhasil!**).
-
-**Narasi (VO):**
-> "Pertama, pantau lima area parkir kampus sekaligus secara langsung. Parkin otomatis merekomendasikan area paling lega, seperti Parkiran Dua. Kedua, buka Peta Kampus GPS dengan geofencing. Anda langsung melihat posisi Anda dan area terdekat yang masih kosong. Ketiga, cek prediksi kepadatan per jam untuk menentukan waktu berangkat terbaik. Lalu, pindai kode QR tiket langsung dari aplikasi. Cepat, akurat, selesai."
+- **Aksen visual:** Logo **PARKIN** + badge manfaat + tombol CTA (`ding`), karakter mengacungkan jempol (`thumbsup`), lalu *hold frame* ~1,85 detik di akhir.
 
 ---
 
-### Scene 5 — Closing & Call to Action (~1:11 – 1:25)
-**Visual:** Badge manfaat **Parkir Lebih Cepat**, **Info Real-Time & GPS**, **Tanpa Ribet**, logo **PARKIN**, karakter melambai tegas, dan tombol CTA **"Gunakan Parkin Sekarang →"**.
+## Panduan Mengganti Audio
 
-**Narasi (VO):**
-> "Tidak ada lagi drama terlambat gara-gara parkiran. Lebih cepat, lebih pasti, dan tanpa ribet. Gunakan Parkin sekarang, dan mulai setiap hari kuliah dengan kendali penuh."
-
----
-
-## Panduan Mengganti Audio VO / BGM
-
-### 1. Jika Ingin Menggunakan Suara Rekaman Sendiri / ElevenLabs
-Jika Anda ingin suara 100% manusia asli (rekaman HP/mic) atau generator ultra-realistis berbayar seperti **ElevenLabs**:
-1. Simpan file audio per scene ke `promo-video/public/audio/`:
-   - `scene1.mp3`, `scene2.mp3`, `scene3.mp3`, `scene4.mp3`, `scene5.mp3`
-2. Sinkronkan ulang durasi scene & subtitle tanpa menimpa file Anda:
+### 1. Beralih ke ElevenLabs API (Kualitas Suara Paling Natural)
+1. Salin `promo-video/.env.example` menjadi `promo-video/.env`.
+2. Isi `ELEVENLABS_API_KEY` (dan opsional `ELEVENLABS_VOICE_ID`).
+   > **Penting:** Jangan menaruh API key di `.env` utama Expo atau variabel `EXPO_PUBLIC_*`.
+3. Jalankan:
    ```powershell
    cd promo-video
-   python scripts/generate-vo.py --skip-tts
+   npm run generate:audio
    npm run build:video
    ```
 
-### 2. Mengganti Background Music (BGM)
-Timpa file `promo-video/public/bgm.mp3` dengan musik instrumental pilihan Anda (volume otomatis dijaga di `-20 dB`), lalu jalankan `npm run build:video`.
+### 2. Menggunakan Rekaman Suara Sendiri
+1. Simpan file rekaman Anda ke `promo-video/public/audio/`:
+   - `vo-scene1.mp3` s/d `vo-scene5.mp3`
+2. Re-sync durasi, subtitle, lip-sync envelope & BGM ducking tanpa menimpa file Anda:
+   ```powershell
+   cd promo-video
+   python scripts/generate_audio.py --skip-tts
+   npm run build:video
+   ```
+
+### 3. Mengganti Background Music (BGM)
+Timpa `promo-video/public/audio/bgm.mp3` dengan musik pilihan Anda (script `generate:audio` otomatis melewati overwrite bila `bgm.mp3` sudah ada). Volume ducking otomatis: `0.095` saat VO aktif, naik ke `0.20` saat jeda/outro.
+
+### 4. Ganti Suara `edge-tts` Fallback
+```powershell
+cd promo-video
+python scripts/generate_audio.py --voice id-ID-GadisNeural
+```

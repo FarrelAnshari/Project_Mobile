@@ -7,6 +7,7 @@
     "dev": "remotion studio src/index.ts",
     "build:video": "remotion render src/index.ts ParkinPromo out/parkin-promo.mp4",
     "generate:vo": "python scripts/generate-vo.py",
+    "generate:audio": "python scripts/generate_audio.py",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

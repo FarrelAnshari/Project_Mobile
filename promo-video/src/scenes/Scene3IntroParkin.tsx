@@ -1,146 +1,167 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { CameraRig } from '../components/CameraRig';
 import { Character } from '../components/Character';
 import { FloatingShapes } from '../components/FloatingShapes';
 import { SubtitleBar } from '../components/SubtitleBar';
-import type { SubtitleCue } from '../audioTimings';
+import type { SceneTiming } from '../timing';
 import { BRAND, FONT_FAMILY, REELS_SAFE } from '../theme';
 
 interface Props {
-  subtitles: SubtitleCue[];
+  scene: SceneTiming;
 }
 
-export const Scene3IntroParkin: React.FC<Props> = ({ subtitles }) => {
+export const Scene3IntroParkin: React.FC<Props> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const burst = spring({ frame, fps, config: { damping: 14, stiffness: 130 } });
-  const logoPop = spring({ frame: Math.max(0, frame - 8), fps, config: { damping: 10, stiffness: 180 } });
-  const tagPop = spring({ frame: Math.max(0, frame - 24), fps, config: { damping: 12, stiffness: 170 } });
-  const charPop = spring({ frame: Math.max(0, frame - 18), fps, config: { damping: 12, stiffness: 160 } });
+  const revealAt = scene.beats.reveal ?? 45;
+  const brightAt = scene.beats.bright ?? 85;
 
-  const mood = frame < 36 ? 'confused' : frame < 85 ? 'relieved' : 'happy';
+  const burst = spring({ frame: Math.max(0, frame - revealAt + 6), fps, config: { damping: 14, stiffness: 140 } });
+  const logoPop = spring({ frame: Math.max(0, frame - revealAt), fps, config: { damping: 10, stiffness: 190 } });
+  const tagPop = spring({ frame: Math.max(0, frame - brightAt + 8), fps, config: { damping: 13, stiffness: 170 } });
+
+  // Transisi kecerahan latar tepat saat PARKIN muncul
+  const bgProgress = interpolate(frame, [revealAt - 10, revealAt + 12], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const zoom = interpolate(
+    frame,
+    [0, revealAt, revealAt + 14, scene.durationInFrames],
+    [0.98, 1.0, 1.05, 1.02],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+  );
+
+  const mood = frame < revealAt ? 'confused' : frame < brightAt ? 'relieved' : 'happy';
+  const speechLevel = scene.speechEnvelope[frame] ?? 0;
 
   return (
     <AbsoluteFill
       style={{
         background: `linear-gradient(155deg, ${BRAND.primaryDark} 0%, ${BRAND.primary} 52%, ${BRAND.primaryLight} 100%)`,
         fontFamily: FONT_FAMILY,
+        overflow: 'hidden',
       }}
     >
-      <FloatingShapes variant="purple" />
-
-      {/* Lingkaran burst radial tengah */}
+      {/* Overlay gelap tipis sebelum reveal agar efek "cerah terbuka" dramatis */}
       <div
         style={{
           position: 'absolute',
-          top: 440,
-          left: '50%',
-          width: 720,
-          height: 720,
-          marginLeft: -360,
-          borderRadius: '50%',
-          background: 'rgba(255,255,255,0.09)',
-          transform: `scale(${interpolate(burst, [0, 1], [0.2, 1.1])})`,
+          inset: 0,
+          background: '#1E1B4B',
+          opacity: (1 - bgProgress) * 0.55,
+          pointerEvents: 'none',
         }}
       />
 
-      {/* Logo & Nama Brand Parkin */}
-      <div
-        style={{
-          position: 'absolute',
-          top: REELS_SAFE.top + 30,
-          left: REELS_SAFE.horizontal,
-          right: REELS_SAFE.horizontal,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 24,
-        }}
-      >
-        <div
-          style={{
-            background: BRAND.mint,
-            color: BRAND.white,
-            padding: '12px 30px',
-            borderRadius: 99,
-            fontSize: 28,
-            fontWeight: 900,
-            letterSpacing: 1.4,
-            transform: `scale(${logoPop})`,
-            boxShadow: '0 14px 30px rgba(16,185,129,0.4)',
-          }}
-        >
-          ✨ SOLUSI PINTAR
-        </div>
+      <CameraRig zoom={zoom}>
+        <FloatingShapes variant="purple" />
 
-        {/* Emblem P Clay */}
         <div
           style={{
-            width: 196,
-            height: 196,
-            borderRadius: 56,
-            background: BRAND.white,
+            position: 'absolute',
+            top: 420,
+            left: '50%',
+            width: 720,
+            height: 720,
+            marginLeft: -360,
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.10)',
+            transform: `scale(${interpolate(burst, [0, 1], [0.15, 1.12])})`,
+          }}
+        />
+
+        {/* Logo & Nama PARKIN muncul tepat pada chime SFX */}
+        <div
+          style={{
+            position: 'absolute',
+            top: REELS_SAFE.top + 30,
+            left: REELS_SAFE.horizontal,
+            right: REELS_SAFE.horizontal,
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 28px 60px rgba(26,32,66,0.32), inset 0 -8px 0 rgba(108,92,231,0.16)',
-            transform: `scale(${logoPop}) rotate(${interpolate(logoPop, [0, 1], [-18, 0])}deg)`,
+            gap: 22,
           }}
         >
-          <span
+          <div
             style={{
-              fontSize: 120,
+              background: BRAND.mint,
+              color: BRAND.white,
+              padding: '12px 30px',
+              borderRadius: 99,
+              fontSize: 27,
               fontWeight: 900,
-              color: BRAND.primary,
-              letterSpacing: -4,
+              letterSpacing: 1.2,
+              transform: `scale(${logoPop})`,
+              boxShadow: '0 12px 26px rgba(16,185,129,0.34)',
             }}
           >
-            P
-          </span>
+            ✨ ASISTEN PARKIR KAMPUS
+          </div>
+
+          <div
+            style={{
+              width: 192,
+              height: 192,
+              borderRadius: 54,
+              background: BRAND.white,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 26px 54px rgba(26,32,66,0.30), inset 0 -8px 0 rgba(108,92,231,0.14)',
+              transform: `scale(${logoPop}) rotate(${interpolate(logoPop, [0, 1], [-16, 0])}deg)`,
+            }}
+          >
+            <span style={{ fontSize: 118, fontWeight: 900, color: BRAND.primary, letterSpacing: -4 }}>
+              P
+            </span>
+          </div>
+
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 108,
+              fontWeight: 900,
+              color: BRAND.white,
+              letterSpacing: 8,
+              transform: `scale(${logoPop})`,
+            }}
+          >
+            PARKIN
+          </h1>
+
+          <div
+            style={{
+              fontSize: 34,
+              fontWeight: 700,
+              color: 'rgba(255,255,255,0.94)',
+              textAlign: 'center',
+              transform: `translateY(${interpolate(tagPop, [0, 1], [20, 0])}px)`,
+              opacity: tagPop,
+            }}
+          >
+            Cepat, Praktis, Anti Ribet
+          </div>
         </div>
 
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 112,
-            fontWeight: 900,
-            color: BRAND.white,
-            letterSpacing: 8,
-            textShadow: '0 14px 30px rgba(26,32,66,0.28)',
-            transform: `scale(${logoPop})`,
-          }}
-        >
-          PARKIN
-        </h1>
-
+        {/* Karakter berubah dari bingung -> lega -> senang */}
         <div
           style={{
-            fontSize: 36,
-            fontWeight: 700,
-            color: 'rgba(255,255,255,0.92)',
-            textAlign: 'center',
-            transform: `translateY(${interpolate(tagPop, [0, 1], [24, 0])}px)`,
-            opacity: tagPop,
+            position: 'absolute',
+            top: 790,
+            left: '50%',
+            transform: 'translateX(-50%)',
           }}
         >
-          Smart Campus Parking
+          <Character mood={mood} speechLevel={speechLevel} scale={1.28} />
         </div>
-      </div>
+      </CameraRig>
 
-      {/* Karakter lega & senang */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 785,
-          left: '50%',
-          transform: `translateX(-50%) scale(${charPop})`,
-        }}
-      >
-        <Character mood={mood} scale={1.32} />
-      </div>
-
-      <SubtitleBar cues={subtitles} accentColor={BRAND.mint} />
+      <SubtitleBar cues={scene.subtitles} accentColor="#6EE7B7" />
     </AbsoluteFill>
   );
 };
