@@ -20,6 +20,7 @@ import {
   getCachedApiResponse,
   CACHE_KEYS,
 } from './cacheService';
+import { validateApiPayload } from '../utils/errorHandler';
 
 // ============================================================
 // DTO (Data Transfer Object) Definition
@@ -349,24 +350,19 @@ async function fetchFromCustomBackend(
   let itemsArray: unknown[] = [];
   if (Array.isArray(rawJson)) {
     itemsArray = rawJson;
-  } else if (
-    rawJson &&
-    typeof rawJson === 'object' &&
-    Array.isArray((rawJson as Record<string, unknown>).data)
-  ) {
-    itemsArray = (rawJson as Record<string, unknown>).data as unknown[];
-  } else if (
-    rawJson &&
-    typeof rawJson === 'object' &&
-    Array.isArray((rawJson as Record<string, unknown>).parking_areas)
-  ) {
-    itemsArray = (rawJson as Record<string, unknown>).parking_areas as unknown[];
   } else {
-    throw new ParkingApiError(
-      'Struktur response tidak memiliki daftar area parkir yang valid.',
-      'INVALID_RESPONSE',
-      response.status
+    const wrapped = validateApiPayload(
+      rawJson,
+      (val): val is Record<string, unknown> =>
+        Boolean(val) &&
+        typeof val === 'object' &&
+        (Array.isArray((val as Record<string, unknown>).data) ||
+          Array.isArray((val as Record<string, unknown>).parking_areas)),
+      'daftar area parkir'
     );
+    itemsArray = Array.isArray(wrapped.data)
+      ? wrapped.data
+      : (wrapped.parking_areas as unknown[]);
   }
 
   if (itemsArray.length === 0) {

@@ -12,13 +12,13 @@ import {
   Modal,
   Platform,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ParkingArea } from '../models/parking';
@@ -76,6 +76,8 @@ export default function ParkingScreen() {
     isRefetching,
     isError,
     errorMessage,
+    errorType,
+    errorTitle,
     refetch,
     setData: setAreas,
   } = useFetch<ParkingArea[]>(getParkingAreas);
@@ -166,11 +168,11 @@ export default function ParkingScreen() {
         {/* 1. FULL ERROR STATE (When no data is loaded yet) */}
         {!isLoading && isError && areas.length === 0 && (
           <ErrorState
-            type="network"
-            title="Gagal Terhubung ke REST API"
+            type={errorType}
+            title={errorTitle || 'Gagal Memuat Data'}
             message={
               errorMessage ||
-              'Tidak dapat memuat daftar area parkir. Pastikan koneksi internet Anda stabil atau gunakan server mock.'
+              'Tidak dapat memuat daftar area parkir. Pastikan koneksi internet Anda stabil atau gunakan data demo.'
             }
             onRetry={handleRetry}
             isRetrying={isRefetching}
@@ -325,6 +327,8 @@ export default function ParkingScreen() {
       colors.textSecondary,
       colors.white,
       errorMessage,
+      errorTitle,
+      errorType,
       filterStatus,
       filteredAreas,
       handleCardPress,
@@ -388,7 +392,7 @@ export default function ParkingScreen() {
           <ClayFloatingShapes variant="header" animated={false} />
           <View style={styles.decorCircle1} />
           <View style={styles.decorCircle2} />
-          <SafeAreaView>
+          <SafeAreaView edges={['top']}>
             <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
               <View style={styles.headerTop}>
                 <Text style={styles.headerTitle}>Monitoring Parkir</Text>
@@ -485,7 +489,7 @@ const ParkingDetailModal = React.memo(function ParkingDetailModal({
   };
 
   return (
-    <SafeAreaView style={[styles.modalSafe, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top', 'bottom']} style={[styles.modalSafe, { backgroundColor: colors.background }]}>
       <View
         style={[
           styles.modalHeader,

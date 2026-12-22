@@ -11,8 +11,8 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { historyData, weeklyData, DayHistory } from '../data/predictionData';
 import { getStatusFromOccupancy, getOccupancyBarColor } from '../utils/parkingStatus';
@@ -87,7 +87,7 @@ export default function HistoryScreen() {
         <ClayFloatingShapes variant="header" animated={false} />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
-        <SafeAreaView>
+        <SafeAreaView edges={['top']}>
           <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
             <View style={styles.headerTop}>
               <Text style={styles.headerTitle}>Riwayat Kepadatan</Text>

@@ -29,6 +29,7 @@ import AnimatedPressable from '../components/AnimatedPressable';
 import AnimatedVehicleToggle, { VehicleType } from '../components/AnimatedVehicleToggle';
 import CircularGauge from '../components/CircularGauge';
 import CountUpText from '../components/CountUpText';
+import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import GlowCard from '../components/GlowCard';
 import NotificationCard from '../components/NotificationCard';
@@ -214,6 +215,8 @@ export default function HomeScreen() {
     isRefetching,
     isError,
     errorMessage,
+    errorType,
+    errorTitle,
     refetch,
     setData: setAreas,
   } = useFetch<ParkingArea[]>(getParkingAreas, {
@@ -515,13 +518,24 @@ export default function HomeScreen() {
         {/* 2. ERROR STATE */}
         {!isLoading && isError && areas.length === 0 && (
           <ErrorState
-            type="network"
-            title="Gagal Terhubung ke REST API"
-            message={errorMessage || 'Tidak dapat memuat data parkir.'}
+            type={errorType}
+            title={errorTitle || 'Gagal Memuat Data'}
+            message={errorMessage || 'Tidak dapat memuat data parkir. Silakan coba lagi.'}
             onRetry={handleRetry}
             isRetrying={isRefetching}
             onSecondaryAction={handleLoadDemoData}
             secondaryActionLabel="Gunakan Data Demo"
+          />
+        )}
+
+        {/* 2b. EMPTY STATE */}
+        {!isLoading && !isError && areas.length === 0 && (
+          <EmptyState
+            type="empty"
+            title="Belum Ada Area Parkir"
+            message="Data area parkir belum tersedia saat ini. Tarik ke bawah atau tekan Muat Ulang."
+            actionLabel="Muat Ulang"
+            onRetry={handleRetry}
           />
         )}
 

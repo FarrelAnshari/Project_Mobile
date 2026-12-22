@@ -17,6 +17,8 @@ import { Platform } from 'react-native';
 import { API_CONFIG } from '../config/api';
 import { SECURE_KEYS, getSecureData } from './secureStorageService';
 import { toast } from '../context/ToastContext';
+import { classifyError, InvalidResponseError, sanitizeUserMessage } from '../utils/errorHandler';
+import { logger } from '../utils/logger';
 
 // ============================================================
 // Types
@@ -118,7 +120,7 @@ export async function getStoredToken(): Promise<string | null> {
     }
     return await SecureStore.getItemAsync(SECURE_KEYS.ACCESS_TOKEN);
   } catch (error) {
-    console.warn('[ApiClient] Gagal membaca token dari SecureStore:', error);
+    logger.warn('[ApiClient] Gagal membaca token dari SecureStore:', error);
     return null;
   }
 }
@@ -204,26 +206,36 @@ export async function apiRequest<T = any>(
       throw new ApiError('Sesi Anda telah berakhir. Silakan login kembali.', 401);
     }
 
-    // 6. Tangani response data
+    // 6. Tangani response data dengan validasi defensif
     const contentType = response.headers.get('content-type');
     let responseData: any = null;
 
     if (contentType && contentType.includes('application/json')) {
-      responseData = await response.json();
+      try {
+        responseData = await response.json();
+      } catch {
+        throw new InvalidResponseError('Format data dari server tidak valid.');
+      }
     } else {
       const text = await response.text();
-      try {
-        responseData = JSON.parse(text);
-      } catch {
-        responseData = text;
+      if (text) {
+        try {
+          responseData = JSON.parse(text);
+        } catch {
+          responseData = text;
+        }
       }
     }
 
     if (!response.ok) {
-      const errorMessage =
-        responseData?.message ||
-        responseData?.error ||
-        `Request gagal dengan status ${response.status}`;
+      const rawServerMessage =
+        typeof responseData === 'object' && responseData
+          ? responseData?.message || responseData?.error
+          : undefined;
+      const errorMessage = sanitizeUserMessage(
+        rawServerMessage,
+        `Layanan sedang bermasalah (${response.status}). Silakan coba lagi.`
+      );
 
       // 7. Tampilkan toast berdasarkan HTTP status code
       _handleHttpErrorToast(response.status, errorMessage);
@@ -235,23 +247,35 @@ export async function apiRequest<T = any>(
   } catch (error: any) {
     clearTimeout(timeoutId);
 
-    if (error.name === 'AbortError') {
-      toast.error('Koneksi timeout. Silakan periksa jaringan Anda.', {
-        title: 'Koneksi Timeout',
-        duration: 5000,
-      });
-      throw new ApiError('Koneksi timeout. Silakan periksa jaringan Anda.', 408);
-    }
     if (error instanceof ApiError) {
-      // Error sudah ditangani sebelumnya (401, dst) — jangan tampilkan toast duplikat
+      // Error sudah ditangani sebelumnya (401, HTTP status, dst) — jangan tampilkan toast duplikat
       throw error;
     }
-    // Network error (offline, DNS gagal, dsb)
-    toast.error('Gagal terhubung ke server. Periksa koneksi internet Anda.', {
-      title: 'Tidak Ada Koneksi',
+
+    const normalized = classifyError(error);
+    logger.warn(`[ApiClient] ${normalized.category}:`, error);
+
+    if (normalized.category === 'NETWORK_TIMEOUT') {
+      toast.error(normalized.userMessage, {
+        title: normalized.title,
+        duration: 5000,
+      });
+      throw new ApiError(normalized.userMessage, error?.name === 'AbortError' ? 408 : 0);
+    }
+
+    if (normalized.category === 'INVALID_RESPONSE') {
+      toast.error(normalized.userMessage, {
+        title: normalized.title,
+        duration: 5000,
+      });
+      throw new ApiError(normalized.userMessage, 502);
+    }
+
+    toast.error(normalized.userMessage, {
+      title: normalized.title,
       duration: 5000,
     });
-    throw new ApiError(error.message || 'Terjadi gangguan jaringan.', 0);
+    throw new ApiError(normalized.userMessage, 0);
   }
 }
 

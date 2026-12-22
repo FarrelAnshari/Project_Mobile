@@ -16,7 +16,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -25,6 +24,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   BorderRadius,
   ClayRadius,
@@ -253,7 +253,7 @@ export default function ProfileScreen() {
         <ClayFloatingShapes variant="header" animated={false} />
         <View style={styles.decorCircle1} />
         <View style={styles.decorCircle2} />
-        <SafeAreaView>
+        <SafeAreaView edges={['top']}>
           <View style={[styles.headerInner, { paddingHorizontal: horizontalPadding }]}>
             <View style={styles.headerTop}>
               <Text style={styles.headerTitle}>Profile</Text>
@@ -573,7 +573,7 @@ export default function ProfileScreen() {
           style={styles.modalFlex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <SafeAreaView style={styles.modalSafe}>
+          <SafeAreaView edges={['top', 'bottom']} style={styles.modalSafe}>
             <View style={styles.modalHeader}>
               <TouchableOpacity
                 onPress={() => setEditModalVisible(false)}
@@ -683,7 +683,7 @@ export default function ProfileScreen() {
           style={styles.modalFlex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <SafeAreaView style={styles.modalSafe}>
+          <SafeAreaView edges={['top', 'bottom']} style={styles.modalSafe}>
             <View style={styles.modalHeader}>
               <TouchableOpacity
                 onPress={() => setPwModalVisible(false)}

@@ -12,6 +12,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useColorScheme } from 'react-native';
 import { LightColors, DarkColors, ColorPalette } from '../constants/theme';
 import { getString, setString, STORAGE_KEYS } from '../services/asyncStorageService';
+import { logger } from '../utils/logger';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type Theme = 'light' | 'dark';
@@ -41,7 +42,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           setThemeModeState(saved as ThemeMode);
         }
       } catch (e) {
-        console.warn('[ThemeContext] Gagal memuat tema:', e);
+        logger.warn('[ThemeContext] Gagal memuat tema:', e);
       }
     })();
     return () => {

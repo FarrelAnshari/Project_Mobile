@@ -11,6 +11,7 @@
 
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { logger } from '../utils/logger';
 
 // Keys yang digunakan di SecureStore sesuai spesifikasi Sprint 04
 export const SECURE_KEYS = {
@@ -38,7 +39,7 @@ export async function saveSecureData(key: string, value: string): Promise<void> 
         storage.setItem(key, value);
       }
     } catch {
-      console.warn('[SecureStore/Web] Gagal menyimpan key:', key);
+      logger.warn('[SecureStore/Web] Gagal menyimpan key:', key);
     }
     return;
   }
@@ -46,7 +47,7 @@ export async function saveSecureData(key: string, value: string): Promise<void> 
   try {
     await SecureStore.setItemAsync(key, value);
   } catch {
-    console.warn('[SecureStore] Gagal menyimpan key:', key);
+    logger.warn('[SecureStore] Gagal menyimpan key:', key);
   }
 }
 

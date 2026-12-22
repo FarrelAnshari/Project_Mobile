@@ -12,7 +12,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -21,6 +20,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AnimatedPageTransition from '../components/AnimatedPageTransition';
 import AnimatedPressable from '../components/AnimatedPressable';
 import AnimatedSegmentedControl, {
@@ -200,7 +200,7 @@ export default function SettingsScreen() {
           <View style={styles.decorOrb1} />
           <View style={styles.decorOrb2} />
 
-          <SafeAreaView>
+          <SafeAreaView edges={['top']}>
             <View
               style={[
                 styles.headerInner,

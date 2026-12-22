@@ -20,6 +20,7 @@ import { AppState, AppStateStatus, Platform } from 'react-native';
 import { getData, saveData, STORAGE_KEYS } from '../services/asyncStorageService';
 import { useToast } from './ToastContext';
 import { useUserPreferences } from './UserPreferencesContext';
+import { logger } from '../utils/logger';
 
 export interface LifecycleLogEntry {
   id: string;
@@ -144,7 +145,7 @@ export function AppLifecycleProvider({
         setLastBackgroundDurationSec(restoredDuration);
         setLifecycleLogs(restoredLogs);
       } catch (error) {
-        console.warn('[AppLifecycle] Gagal memulihkan snapshot:', error);
+        logger.warn('[AppLifecycle] Gagal memulihkan snapshot:', error);
       }
     }
 
@@ -160,7 +161,7 @@ export function AppLifecycleProvider({
       STORAGE_KEYS.LIFECYCLE_SNAPSHOT,
       snapshot
     ).catch((err) => {
-      console.warn('[AppLifecycle] Gagal menyimpan snapshot:', err);
+      logger.warn('[AppLifecycle] Gagal menyimpan snapshot:', err);
     });
   }, []);
 

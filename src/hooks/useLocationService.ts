@@ -22,6 +22,7 @@ import {
   formatPlacemarkAddress,
   PARKIN_CAMPUS_GEOFENCE,
 } from '../utils/geofence';
+import { logger } from '../utils/logger';
 
 const DEFAULT_BATTERY_CONFIG: BatteryOptimizationConfig = {
   accuracyMode: 'balanced',
@@ -80,7 +81,7 @@ export function useLocationService() {
         setPermissionStatus(mapPermissionStatus(res.status));
         setCanAskAgain(res.canAskAgain);
       } catch (err) {
-        console.warn('[PARKIN GPS] Gagal memeriksa izin lokasi awal:', err);
+        logger.warn('[PARKIN GPS] Gagal memeriksa izin lokasi awal:', err);
       }
     })();
     return () => {
@@ -258,7 +259,7 @@ export function useLocationService() {
         timestamp: pos.timestamp || Date.now(),
       };
 
-      console.log(
+      logger.debug(
         `[PARKIN GPS] Lat: ${nextLocation.latitude.toFixed(6)}, Lng: ${nextLocation.longitude.toFixed(6)}, Accuracy: ±${nextLocation.accuracy?.toFixed(1) ?? '-'} m`
       );
 
@@ -291,7 +292,7 @@ export function useLocationService() {
     };
     setError(null);
     setLocation(simLoc);
-    console.log(
+    logger.debug(
       `[PARKIN GPS Simulasi ENTER] Lat: ${simLat}, Lng: ${simLng}, Accuracy: ±5.0 m`
     );
     handleGeofenceCheck(simLat, simLng, true);
@@ -316,7 +317,7 @@ export function useLocationService() {
     };
     setError(null);
     setLocation(simLoc);
-    console.log(
+    logger.debug(
       `[PARKIN GPS Simulasi EXIT] Lat: ${simLat}, Lng: ${simLng}, Accuracy: ±8.0 m`
     );
     handleGeofenceCheck(simLat, simLng, true);
@@ -336,7 +337,7 @@ export function useLocationService() {
       subscriptionRef.current = null;
     }
     if (isTrackingRef.current) {
-      console.log('[PARKIN GPS] Pelacakan real-time dihentikan (hemat baterai).');
+      logger.debug('[PARKIN GPS] Pelacakan real-time dihentikan (hemat baterai).');
     }
     isTrackingRef.current = false;
     setIsTracking(false);
@@ -385,7 +386,7 @@ export function useLocationService() {
               altitude: pos.coords.altitude ?? null,
               timestamp: pos.timestamp || Date.now(),
             };
-            console.log(
+            logger.debug(
               `[PARKIN GPS Watch] Lat: ${nextLoc.latitude.toFixed(6)}, Lng: ${nextLoc.longitude.toFixed(6)}, Accuracy: ±${nextLoc.accuracy?.toFixed(1) ?? '-'} m`
             );
             setLocation(nextLoc);

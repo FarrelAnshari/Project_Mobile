@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import { getData, saveData } from '../services/asyncStorageService';
+import { logger } from '../utils/logger';
 import {
   getNotificationPermissionStatus,
   getStoredPushTokenInfo,
@@ -230,7 +231,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         source: 'push',
       };
 
-      console.log('[PARKIN Notif Response]', payload);
+      logger.debug('[PARKIN Notif Response]', payload);
       openNotificationTarget(tappedItem);
     },
     [openNotificationTarget]
